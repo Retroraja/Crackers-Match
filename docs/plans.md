@@ -63,8 +63,8 @@
 #      (one hit each, like a match next to them).
 #  P8. Full Settings (Google Play needs Privacy + Delete): separate Music / Sound / Vibration switches, Privacy policy
 #      link, Delete account (clears save + cloud copy), version number at the bottom. (From Harvest Bloom, 1 Dec.)
-#  P9. 7-day daily gift: top of the Daily sheet (Daily button) + pops up once a day on the first open of the day.
-#      Day 1..7 rewards grow (coins -> boosters -> big day-7 chest), "2x with ad", resets if a day is missed.
+#  P9. 7-day daily gift ALREADY EXISTS (Daily sheet: Day 1-7 = 50,75,100,150,200,250 coins, Day 7 Bomb). Only add:
+#      "2x with ad" button next to Claim, and open the Daily sheet once a day on the first open (if not claimed yet).
 #  P10. Win streak: 3 marks under the Level button; win in a row -> next level starts with a bonus booster (1 win:
 #      rocket, 2: bomb, 3: matchbox); losing resets.
 #  P11. Rate us + Share the game buttons in Settings.
