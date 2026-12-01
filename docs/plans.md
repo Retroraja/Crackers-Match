@@ -61,6 +61,13 @@
 #  P6. Trophy coins lower: bronze 20, silver 40, gold 80 (big ones like Builder a little more).
 #  P7. Colour Matchbox: also breaks the breakables (pots, crates, 2-hit crates, glass cabinets, diyas ...) right next to each cracker it removes, and the gold floor tile UNDER each removed cracker
 #      (one hit each, like a match next to them).
+#  P8. Full Settings (Google Play needs Privacy + Delete): separate Music / Sound / Vibration switches, Privacy policy
+#      link, Delete account (clears save + cloud copy), version number at the bottom. (From Harvest Bloom, 1 Dec.)
+#  P9. 7-day daily gift: top of the Daily sheet (Daily button) + pops up once a day on the first open of the day.
+#      Day 1..7 rewards grow (coins -> boosters -> big day-7 chest), "2x with ad", resets if a day is missed.
+#  P10. Win streak: 3 marks under the Level button; win in a row -> next level starts with a bonus booster (1 win:
+#      rocket, 2: bomb, 3: matchbox); losing resets.
+#  P11. Rate us + Share the game buttons in Settings.
 # BUILT 26 Nov (menu APK, see current-state.md): top bar, lives, bottom menu + Areas/Trophy Room/Lucky Wheel/Profile,
 # level screen theme per area (1 royal blue, 2 maroon, 3 teal, 4 navy, 5 ruby), Shop badge, popups navy, Area 2
 # "Inside the shop!" card, Area 3 Chennai labels. Still waiting: Diya + 1000 Wala (his OK, picture first), gold
