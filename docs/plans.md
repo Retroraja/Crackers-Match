@@ -55,7 +55,7 @@
 #      reach the top edge (level_theme "up" rect is not showing).
 #  P3. Smooth scroll (Shop, Daily, My Crackers, Trophies, Areas): longer glide (slower slow-down), stronger flick (higher
 #      max speed), soft rubber-band bounce at the ends, speed from the last ~100 ms of the swipe. scripts/app/soft_scroll.gd.
-#  P4. TEST ONLY: give 200,000 coins once (S.test_coins flag) when the next test build opens. Remove before public launch.
+#  P4. DROPPED (1 Dec): no test coins - next build is the closed-testing release.
 #  P5. Daily tasks: pool of ~12 (make Rockets / Bombs / Matchboxes, fire Chakras, break obstacles, clear gold tiles,
 #      win levels, get 3 stars, use a booster, spin the wheel, break pots ...); each day 3 random, easy -> hard.
 #  P6. Trophy coins lower: bronze 20, silver 40, gold 80 (big ones like Builder a little more).
@@ -68,6 +68,8 @@
 #  P10. Win streak: 3 marks under the Level button; win in a row -> next level starts with a bonus booster (1 win:
 #      rocket, 2: bomb, 3: matchbox); losing resets.
 #  P11. Rate us + Share the game buttons in Settings.
+#  P12. RELEASE BUILD for Play closed testing (1 Dec): remove everything made for his testing - Test button, FPS number,
+#      "Win now", the test-build Shop note, dev shortcuts. Purely for players. Version code 5.
 # BUILT 26 Nov (menu APK, see current-state.md): top bar, lives, bottom menu + Areas/Trophy Room/Lucky Wheel/Profile,
 # level screen theme per area (1 royal blue, 2 maroon, 3 teal, 4 navy, 5 ruby), Shop badge, popups navy, Area 2
 # "Inside the shop!" card, Area 3 Chennai labels. Still waiting: Diya + 1000 Wala (his OK, picture first), gold
