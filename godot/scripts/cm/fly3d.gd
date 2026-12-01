@@ -3,7 +3,7 @@
 extends Node2D
 class_name CMFly
 
-const OY := 112.0
+var OY := 112.0   # 1 Dec: moves with the board on tall phones
 var P: Array = []
 var E: Array = []
 var dim := 0.0

@@ -74,10 +74,11 @@ func build(a, street: Street) -> void:
 	home.add_child(top)
 	top.build(app)
 	# 25 Nov test tools (his test version, not hidden)
-	var tb := WebLayout.new().make({"i": 0, "id": "", "tag": "div", "r": [320, 186, 50, 28], "op": 1, "txt": LoseUI.txt("Test", "Sora-800", 13, "#ffffff")}, Vector2.ZERO)
-	home.add_child(tb)
-	UISkin.button(tb, "red")
-	app.tap(tb, app.open_test)
+	if not app.RELEASE:
+		var tb := WebLayout.new().make({"i": 0, "id": "", "tag": "div", "r": [320, 186, 50, 28], "op": 1, "txt": LoseUI.txt("Test", "Sora-800", 13, "#ffffff")}, Vector2.ZERO)
+		home.add_child(tb)
+		UISkin.button(tb, "red")
+		app.tap(tb, app.open_test)
 	# 26 Nov: new bottom menu with its pages (scripts/app/menu_ui.gd); Level/Build move up so nothing overlaps
 	LH.nodes[30].visible = false
 	LH.node("hbtns").position.y -= 32
@@ -187,6 +188,7 @@ func _process(dt: float) -> void:
 		sec_t = 1.0
 		if home.visible:
 			refresh_top()
+			app.daily_auto()
 		if app.lives_box:
 			app.lives_box.tick()
 	if toast_t > 0:
@@ -374,10 +376,37 @@ func refresh_extra() -> void:
 	dt_dot.visible = app.dtask_ready() > 0
 	_pulse(dly_glow, dt_dot.visible or app.daily_can())
 
+# 1 Dec: win streak, three marks under the Level button (rocket, bomb, colour matchbox); each win in a row lights
+# one, and the next level starts with the lit ones on the board; a loss puts them out
+var streak_box: Control
+func streak_ui() -> void:
+	var hp: Control = LH.node("hPlay")
+	if streak_box == null:
+		streak_box = Control.new()
+		streak_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		streak_box.position = Vector2(hp.size.x / 2.0 - 52, hp.size.y + 3)
+		streak_box.size = Vector2(104, 32)
+		hp.add_child(streak_box)
+		for i in 3:
+			var c := Control.new()
+			c.name = "m%d" % i
+			c.position = Vector2(i * 36, 0)
+			c.size = Vector2(32, 32)
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			streak_box.add_child(c)
+			TopBar.pic("art/menu/circle.png", Vector2.ZERO, Vector2(32, 32), c)
+			TopBar.pic(["art/crk/b6.webp", "art/crk/b10.webp", "art/crk/b14.webp"][i], Vector2(4, 4), Vector2(24, 24), c)
+	var n := int(app.S.get("streak", 0))
+	streak_box.visible = int(app.S.lv) >= 5 and LH.node("hPlay").visible
+	for i in 3:
+		var c: Control = streak_box.get_node("m%d" % i)
+		c.modulate = Color.WHITE if i < n else Color(0.35, 0.35, 0.42, 0.85)
+
 func refresh() -> void:
 	refresh_extra()
 	if not home.visible:
 		return
+	streak_ui()
 	var n := mini(st.step, st.TASKS.size())
 	# "n/10" in one label (the two-part web layout drew the slash badly), and the diya sits left of "Build"
 	LH.node("hCnt").visible = false

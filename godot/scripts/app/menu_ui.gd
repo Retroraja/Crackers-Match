@@ -21,18 +21,18 @@ var nav_fill: ColorRect
 # ---------------------------------------------------------------- trophies
 # id, name, line, icon, stat key, three steps, coins per step
 const TRO := [
-	{"id": "rocket", "n": "Rocket Master", "t": "Make %d rockets", "ic": "art/crk/b6.webp", "k": "make_rocket", "g": [50, 200, 500], "c": [100, 200, 300]},
-	{"id": "star", "n": "3-Star Hero", "t": "Win %d levels with 3 stars", "ic": "art/web/fe-star.png", "k": "star3", "g": [10, 30, 60], "c": [100, 200, 400]},
-	{"id": "chakra", "n": "Chakra Spinner", "t": "Fire %d ground chakras", "ic": "art/crk/b8.webp", "k": "fire_chakra", "g": [20, 80, 200], "c": [100, 200, 300]},
-	{"id": "break", "n": "Obstacle Breaker", "t": "Break %d obstacles", "ic": "art/crate.webp", "k": "break", "g": [200, 1000, 3000], "c": [100, 250, 400]},
-	{"id": "win", "n": "Level Winner", "t": "Win %d levels", "ic": "art/web/fe-trophy.png", "k": "win", "g": [25, 60, 100], "c": [150, 300, 500]},
-	{"id": "build", "n": "Builder", "t": "Finish Area %d", "ic": "art/ui-diya.webp", "k": "areas", "g": [1, 2, 3], "c": [300, 500, 800]},
-	{"id": "match", "n": "Matchbox Maker", "t": "Make %d colour matchboxes", "ic": "art/crk/b14.webp", "k": "make_matchbox", "g": [10, 40, 100], "c": [100, 200, 300]},
-	{"id": "bomb", "n": "Bomb Maker", "t": "Make %d bombs", "ic": "art/crk/b10.webp", "k": "make_atom", "g": [10, 40, 100], "c": [100, 200, 300]},
-	{"id": "boost", "n": "Booster Fan", "t": "Use %d boosters", "ic": "art/crk/b17.webp", "k": "booster", "g": [10, 50, 150], "c": [100, 200, 300]},
-	{"id": "coins", "n": "Coin Collector", "t": "Win %d coins in levels", "ic": "art/ui-coin.webp", "k": "coins_won", "g": [1000, 5000, 20000], "c": [100, 250, 500]},
-	{"id": "spin", "n": "Lucky Spinner", "t": "Spin the Lucky Wheel %d times", "ic": "art/web/nav-wheel.png", "k": "spin", "g": [5, 20, 60], "c": [100, 200, 300]},
-	{"id": "daily", "n": "Daily Player", "t": "Finish %d daily tasks", "ic": "art/web/ui-gift.webp", "k": "daily", "g": [10, 40, 100], "c": [100, 250, 400]},
+	{"id": "rocket", "n": "Rocket Master", "t": "Make %d rockets", "ic": "art/crk/b6.webp", "k": "make_rocket", "g": [50, 200, 500], "c": [20, 40, 80]},
+	{"id": "star", "n": "3-Star Hero", "t": "Win %d levels with 3 stars", "ic": "art/web/fe-star.png", "k": "star3", "g": [10, 30, 60], "c": [20, 40, 80]},
+	{"id": "chakra", "n": "Chakra Spinner", "t": "Fire %d ground chakras", "ic": "art/crk/b8.webp", "k": "fire_chakra", "g": [20, 80, 200], "c": [20, 40, 80]},
+	{"id": "break", "n": "Obstacle Breaker", "t": "Break %d obstacles", "ic": "art/crate.webp", "k": "break", "g": [200, 1000, 3000], "c": [20, 40, 80]},
+	{"id": "win", "n": "Level Winner", "t": "Win %d levels", "ic": "art/web/fe-trophy.png", "k": "win", "g": [25, 60, 100], "c": [30, 60, 100]},
+	{"id": "build", "n": "Builder", "t": "Finish Area %d", "ic": "art/ui-diya.webp", "k": "areas", "g": [1, 2, 3], "c": [40, 80, 150]},
+	{"id": "match", "n": "Matchbox Maker", "t": "Make %d colour matchboxes", "ic": "art/crk/b14.webp", "k": "make_matchbox", "g": [10, 40, 100], "c": [20, 40, 80]},
+	{"id": "bomb", "n": "Bomb Maker", "t": "Make %d bombs", "ic": "art/crk/b10.webp", "k": "make_atom", "g": [10, 40, 100], "c": [20, 40, 80]},
+	{"id": "boost", "n": "Booster Fan", "t": "Use %d boosters", "ic": "art/crk/b17.webp", "k": "booster", "g": [10, 50, 150], "c": [20, 40, 80]},
+	{"id": "coins", "n": "Coin Collector", "t": "Win %d coins in levels", "ic": "art/ui-coin.webp", "k": "coins_won", "g": [1000, 5000, 20000], "c": [20, 40, 80]},
+	{"id": "spin", "n": "Lucky Spinner", "t": "Spin the Lucky Wheel %d times", "ic": "art/web/nav-wheel.png", "k": "spin", "g": [5, 20, 60], "c": [20, 40, 80]},
+	{"id": "daily", "n": "Daily Player", "t": "Finish %d daily tasks", "ic": "art/web/ui-gift.webp", "k": "daily", "g": [10, 40, 100], "c": [20, 40, 80]},
 ]
 
 static func np(src: String, pos: Vector2, sz: Vector2, m: int, parent: Control) -> NinePatchRect:
@@ -132,7 +132,7 @@ func tab(k: String) -> void:
 	if app.street.busy or app.home_ui.TUT != 0:
 		return
 	app.sfx.play("ui_tab", 0.8)
-	Input.vibrate_handheld(15)
+	app.vib(15)
 	if k == "crackers":
 		app.sheet("bag")
 		return
@@ -442,7 +442,7 @@ func _spin(ad: bool) -> void:
 			wa = {}
 		wa[app.today()] = int(wa.get(app.today(), 0)) + 1
 		app.S.wheel_ads = wa
-	app.stat_add("spin", 1)
+	app._daily_ev("spin", 1)
 	app.save()
 	var i := _pick()
 	spinning = true
@@ -479,9 +479,13 @@ func _give(i: int) -> void:
 func _fill_profile(pg: Control) -> void:
 	var body := _clear(pg)
 	np("art/menu/card.png", Vector2(16, 80), Vector2(358, 190), 20, body)
-	TopBar.pic("art/topbar/frame.png", Vector2(195 - 45, 96), Vector2(90, 90), body)
-	TopBar.pic("art/crk/b10.webp", Vector2(195 - 30, 111), Vector2(60, 60), body)
+	ProfileEdit.face(body, app.S, Vector2(195 - 45, 94), 90)
 	lbl(body, str(app.S.get("name", "Guest")), Vector2(16, 190), Vector2(358, 30), 24, Color8(16, 39, 80))
+	# 1 Dec: Edit Profile (name, hero, frame)
+	var ed := button(body, "gold", "Edit", Rect2(270, 112, 86, 42), 18)
+	app.tap(ed, func():
+		app.sfx.play("ui_tab", 0.6)
+		app.edit_profile())
 	if app.cloud and app.cloud.signed:
 		lbl(body, "Saved to Google Play", Vector2(16, 228), Vector2(358, 30), 18, Color8(40, 140, 60))
 	else:

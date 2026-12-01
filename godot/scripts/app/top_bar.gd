@@ -16,6 +16,7 @@ var diya_l: Label
 var pills := {}
 var box := {}
 var avatar: TextureRect
+var face_box: Control
 
 static func short(v: int) -> String:
 	if v >= 1000000:
@@ -60,8 +61,8 @@ func build(a) -> void:
 	pf.position = Vector2(10, Y - 22)
 	pf.size = Vector2(44, 44)
 	add_child(pf)
-	pic("art/topbar/frame.png", Vector2.ZERO, Vector2(44, 44), pf)
-	avatar = pic("art/crk/b10.webp", Vector2(7, 7), Vector2(30, 30), pf)
+	face_box = pf
+	set_face()
 	app.tap(pf, func(): app.open_page("profile"))
 	coin_l = _pill("coin", 72, "art/ui-coin.webp")
 	life_l = _pill("life", 166, "art/web/fe-heart.png")
@@ -80,6 +81,12 @@ func build(a) -> void:
 	app.tap(pills.coin, func(): app.sheet("shop"))
 	app.tap(pills.life, func(): app.lives_card())
 	app.tap(pills.diya, func(): app.home_ui._build_btn())
+
+# 1 Dec: the chosen hero in the chosen frame (Edit Profile)
+func set_face() -> void:
+	for c in face_box.get_children():
+		c.queue_free()
+	ProfileEdit.face(face_box, app.S, Vector2.ZERO, 44)
 
 func _pill(k: String, x: float, icon: String) -> Label:
 	var c := Control.new()

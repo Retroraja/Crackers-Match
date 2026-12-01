@@ -76,6 +76,7 @@ static func apply(app, i: int) -> void:
 		up.size = Vector2(390, 400)
 		up.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		strip.add_child(up)
+		strip.clip_contents = false   # 1 Dec: the "up" colour was clipped away
 		G.nodes[30].visible = false     # the old pink circle behind the man
 		G.nodes[34].visible = false     # "LEVEL N" (the ribbons say Target / Moves)
 		G.node("sbar").modulate.a = 0.0 # stars come from moves left; the bar is not shown in the new look

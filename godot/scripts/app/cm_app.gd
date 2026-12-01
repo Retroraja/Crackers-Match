@@ -5,6 +5,8 @@
 extends Node2D
 
 const LAY := preload("res://scripts/ui/weblayout.gd")
+# 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
+const RELEASE := true
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
@@ -275,6 +277,7 @@ func _ready() -> void:
 	show_screen("title")
 	title_s.play(not S.get("agreed", false))
 
+var bdy := 0.0   # 1 Dec: board shift on tall phones
 func _fit() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	stage.position = Vector2(0, maxf(0.0, (vs.y - 844.0) / 2.0))
@@ -285,6 +288,19 @@ func _fit() -> void:
 			if not nd.has_meta("y0"):
 				nd.set_meta("y0", nd.position.y)
 			nd.position.y = float(nd.get_meta("y0")) + stage.position.y
+		# 1 Dec: the board, star bar and Cracker meter move down by half the extra height (even gaps above and
+		# below the board); the effect layers follow
+		bdy = roundf(stage.position.y / 2.0)
+		for k in ["board", "meter", "sbar"]:
+			var nd: Control = G.node(k)
+			if nd:
+				if not nd.has_meta("y0"):
+					nd.set_meta("y0", nd.position.y)
+				nd.position.y = float(nd.get_meta("y0")) + bdy
+		if deb:
+			deb.oy = 112.0 + bdy
+		if f3:
+			f3.OY = 112.0 + bdy
 	if home_ui and home_ui.menu:
 		home_ui.menu.fit_bottom(stage.position.y)
 
@@ -442,6 +458,15 @@ func lives_card(out := false) -> void:
 
 func open_page(k: String) -> void:
 	home_ui.open_page(k)
+
+# 1 Dec: Edit Profile card (scripts/app/profile_edit.gd)
+var prof_edit: ProfileEdit
+func edit_profile() -> void:
+	if prof_edit == null:
+		prof_edit = ProfileEdit.new()
+		top_layer.add_child(prof_edit)
+		prof_edit.build(self)
+	prof_edit.open()
 
 func save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -821,15 +846,16 @@ func _build_game() -> void:
 		sfx.play("swoosh", 0.4, 1.5)
 		gset(true))
 	# 25 Nov test tool: a small "Win now" button next to back / settings (his test version)
-	var wn := WebLayout.new().make({"i": 0, "id": "", "tag": "div", "r": [78, 7, 58, 28], "op": 1, "txt": LoseUI.txt("Win now", "Sora-800", 11, "#ffffff")}, Vector2.ZERO)
-	wn.name = "bWinNow"
-	G.root.add_child(wn)
-	UISkin.button(wn, "green")
-	tap(wn, func():
-		if game and not game.over and not ending and not is_bonus() and not game.stopped:
-			game.over = true
-			game.stopped = true
-			won(game.moves))
+	if not RELEASE:
+		var wn := WebLayout.new().make({"i": 0, "id": "", "tag": "div", "r": [78, 7, 58, 28], "op": 1, "txt": LoseUI.txt("Win now", "Sora-800", 11, "#ffffff")}, Vector2.ZERO)
+		wn.name = "bWinNow"
+		G.root.add_child(wn)
+		UISkin.button(wn, "green")
+		tap(wn, func():
+			if game and not game.over and not ending and not is_bonus() and not game.stopped:
+				game.over = true
+				game.stopped = true
+				won(game.moves))
 	tap(G.node("mRew"), _meter_drag, true)
 	tap(G.node("skip"), func():
 		if ending and game.over:
@@ -860,6 +886,7 @@ func ask_leave() -> void:
 		game.paused = false
 		if not is_bonus():
 			use_life()
+			S.streak = 0
 		quit_level(), func():
 		game.paused = false
 		_board_input())
@@ -1421,7 +1448,7 @@ func _end_drag(p: Vector2) -> void:
 		elif game.place(d.k, c[0], c[1]):
 			ok = true
 			S.inv[d.k] = inv(d.k) - 1
-			stat_add("booster", 1)
+			_daily_ev("booster", 1)
 			save()
 			slots()
 	if ok:
@@ -2439,15 +2466,24 @@ func _card_play() -> void:
 		if pick.has(k) and inv(k) > 0:
 			use.append(k)
 	var toy_new: bool = Q.has("bag") or Q.has("top")
+	# 1 Dec: win streak gifts (free): 1 win = Rocket, 2 = + Bomb, 3 = + Colour Matchbox
+	var gift: Array = ["rocket", "atom", "matchbox"].slice(0, clampi(int(S.get("streak", 0)), 0, 3)) if int(S.lv) >= 5 else []
 	run_banners(Q, func():
 		start(card_i)
+		if not gift.is_empty():
+			toast28("Win streak! %d free booster%s" % [gift.size(), "s" if gift.size() > 1 else ""])
+		for j in gift.size():
+			var gk: String = gift[j]
+			_after(0.5 + (use.size() + j) * 0.25, func():
+				if game and not game.over:
+					drop(gk))
 		if toy_new:
 			_after(1.2, toy_demo)
 		_blast_toast()
 		for j in use.size():
 			var k: String = use[j]
 			S.inv[k] = inv(k) - 1
-			stat_add("booster", 1)
+			_daily_ev("booster", 1)
 			_after(0.5 + j * 0.25, func():
 				if game and not game.over:
 					drop(k))
@@ -2801,7 +2837,7 @@ func leftover(mv: int) -> void:
 			list.append(p)
 			var from := _stage_pos(mvEl)
 			var tx: float = game.cx(p[1])
-			var ty: float = game.cy(p[0]) + 112
+			var ty: float = game.cy(p[0]) + 112 + bdy
 			var im := _img_node("crk:b6", Vector2(52, 52))
 			im.position = from - Vector2(26, 26)
 			fly_layer.add_child(im)
@@ -2831,7 +2867,7 @@ func sweep(mv: int, round_: int) -> void:
 				if e == null or e.get("dead", false) or e.k < 6:
 					return
 				game.c_fire(p[0], p[1], e)
-				coins(game.cx(p[1]), game.cy(p[0]) + 112, 2))
+				coins(game.cx(p[1]), game.cy(p[0]) + 112 + bdy, 2))
 		later(sp.size() * 0.12 + 0.6, func(): sweep(mv, round_ + 1))
 		return
 	game.ended = true
@@ -2853,7 +2889,7 @@ func sweep(mv: int, round_: int) -> void:
 						f.k = 0
 					game.smash(rr, cc, {"pw": 1})
 					if (rr + cc) % 3 == 0:
-						coins(game.cx(cc), game.cy(rr) + 112, 1))
+						coins(game.cx(cc), game.cy(rr) + 112 + bdy, 1))
 	later(0.1, func(): _if_end("finale", 0.55, 1.4, 0.0))
 	later(R * 0.07 + 1.4, func(): _won_if(mv))
 
@@ -2871,7 +2907,7 @@ func _rocket_land(p: Array, ii: int, tx: float, ty: float) -> void:
 		e.k = [15, 6, 10][ii % 3]
 		e.safe = game.clock + 0.3
 		e.shakeT = 0.25
-		game.ring(tx, ty - 112, "#FFC62B", game.uu() * 1.2, 6)
+		game.ring(tx, ty - 112 - bdy, "#FFC62B", game.uu() * 1.2, 6)
 		sfx.play("lakshmi", 0.25, 1.5, 0.0, 0.25)
 
 func _coin_land(ii: int) -> void:
@@ -2898,6 +2934,8 @@ func coins(x: float, y: float, n: int) -> void:
 
 # ================================================================== win
 func won(mv: int) -> void:
+	if not is_bonus():
+		S.streak = mini(3, int(S.get("streak", 0)) + 1)
 	ending = false
 	endT.clear()
 	REW = null
@@ -2911,8 +2949,8 @@ func won(mv: int) -> void:
 	if stars == 3:
 		c += 30
 		var stt: Dictionary = S.get("stat", {})
-		stt["star3"] = int(stt.get("star3", 0)) + 1
 		S.stat = stt
+		_daily_ev("star3", 1)
 	var first: bool = int(cur) >= int(S.lv)
 	win_prev = int(cur)
 	if d > old:
@@ -2922,7 +2960,7 @@ func won(mv: int) -> void:
 		S.fails.erase(key)
 	var c0: int = S.coins
 	S.coins += c
-	stat_add("coins_won", c)
+	_daily_ev("coins_won", c)
 	if cloud:
 		cloud.push.call_deferred()
 	var rw = L.get("reward")
@@ -3377,6 +3415,7 @@ func lost() -> void:
 	if is_bonus():
 		bonus_end()
 		return
+	S.streak = 0   # 1 Dec: a loss ends the win streak
 	sfx.play("lose")
 	_after(0.7, func():
 		if not game.over or ending:
@@ -3512,7 +3551,7 @@ func _gs(a: String) -> void:
 			S.vib = not bool(S.get("vib", true))
 			save()
 			if S.vib:
-				Input.vibrate_handheld(30)
+				vib(30)
 			_gs_ui()
 		"spd":
 			S.speed = int(S.get("speed", 1)) % 3 + 1
@@ -4082,6 +4121,8 @@ var _pf_t := 0.0
 # test build (19 Nov): frames-per-second number in the top-left corner, on every screen
 var fps_lbl: Label
 func _fps_show(dt: float) -> void:
+	if RELEASE:
+		return
 	if fps_lbl == null:
 		var cl := CanvasLayer.new()
 		cl.layer = 128
@@ -4194,6 +4235,9 @@ func on_back() -> void:
 		return
 	if lives_box and lives_box.root.visible:
 		lives_box.close()
+		return
+	if prof_edit and prof_edit.visible:
+		prof_edit.close()
 		return
 	if back_skip.is_valid():
 		var f := back_skip
@@ -4796,24 +4840,33 @@ func _build_sheets() -> void:
 
 # ================================================================== 23 Nov: ways to earn coins (agreed 20 Nov)
 # Daily tasks with our specials: 3 a day = 20, 30, 50 coins + 100 for finishing all three (25 Nov).
+# 1 Dec: a pool of 12 (4 easy, 4 medium, 4 hard); each day one of each, picked by the date
 const DTASKS := [
-	{"id": "rocket", "t": "Make 5 Rockets", "k": "make_rocket", "n": 5},
-	{"id": "chakra", "t": "Fire 3 Ground Chakras", "k": "fire_chakra", "n": 3},
-	{"id": "break", "t": "Break 30 obstacles", "k": "break", "n": 30},
-	{"id": "win", "t": "Win 3 levels", "k": "win", "n": 3},
+	{"id": "rocket", "t": "Make 5 Rockets", "k": "make_rocket", "n": 5, "lv": 0},
+	{"id": "win", "t": "Win 2 levels", "k": "win", "n": 2, "lv": 0},
+	{"id": "break", "t": "Break 30 obstacles", "k": "break", "n": 30, "lv": 0},
+	{"id": "spin", "t": "Spin the Lucky Wheel", "k": "spin", "n": 1, "lv": 0},
+	{"id": "chakra", "t": "Fire 3 Ground Chakras", "k": "fire_chakra", "n": 3, "lv": 1},
+	{"id": "bomb", "t": "Make 3 Bombs", "k": "make_atom", "n": 3, "lv": 1},
+	{"id": "boost", "t": "Use 2 boosters", "k": "booster", "n": 2, "lv": 1},
+	{"id": "break2", "t": "Break 80 obstacles", "k": "break", "n": 80, "lv": 1},
+	{"id": "match", "t": "Make 2 Colour Matchboxes", "k": "make_matchbox", "n": 2, "lv": 2},
+	{"id": "win4", "t": "Win 4 levels", "k": "win", "n": 4, "lv": 2},
+	{"id": "star3", "t": "Win a level with 3 stars", "k": "star3", "n": 1, "lv": 2},
+	{"id": "coins", "t": "Win 300 coins in levels", "k": "coins_won", "n": 300, "lv": 2},
 ]
 const DREW := [20, 30, 50]   # 25 Nov: was 50/100/150 + 300
 const DALL := 100
 func dtask() -> Dictionary:
 	var d: Dictionary = S.get("dtask", {})
 	if d.get("day", "") != today():
-		# three of the four, a different one left out each day
+		# one easy, one medium, one hard; the date picks which (the same all day)
 		var dd := Time.get_date_dict_from_system()
-		var skip := (int(dd.day) + int(dd.month)) % DTASKS.size()
+		var seed_n := int(dd.year) * 400 + int(dd.month) * 32 + int(dd.day)
 		var ids: Array = []
-		for i in DTASKS.size():
-			if i != skip:
-				ids.append(DTASKS[i].id)
+		for lv in 3:
+			var grp: Array = DTASKS.filter(func(t): return int(t.lv) == lv)
+			ids.append(grp[(seed_n * (lv + 3) + lv) % grp.size()].id)
 		d = {"day": today(), "ids": ids, "p": {}, "got": {}, "all": 0}
 		S.dtask = d
 	return d
@@ -4889,6 +4942,23 @@ func shop_ads_left() -> int:
 	if d.get("day", "") != today():
 		return 3
 	return 3 - int(d.get("n", 0))
+
+# 1 Dec: the Daily sheet opens by itself once a day when the gift is not claimed yet (home screen, nothing else open)
+var _dpop_idle := 0
+func daily_auto() -> void:
+	var calm: bool = home_ui and home_ui.home.visible and home_ui.TUT == 0 and home_ui.menu.at_home() \
+		and not street.busy and not L_sh.root.visible and not L_ban.root.visible and not L_got.root.visible \
+		and not (lives_box and lives_box.root.visible) and not (prof_edit and prof_edit.visible) \
+		and not (ask_box and ask_box.root.visible) and not (exit_box and exit_box.root.visible) and fakead == null
+	if not calm or int(S.lv) < 3 or str(S.get("dpop", "")) == today() or not daily_can():
+		_dpop_idle = 0
+		return
+	_dpop_idle += 1
+	if _dpop_idle >= 2:
+		_dpop_idle = 0
+		S.dpop = today()
+		save()
+		sheet("daily")
 
 func daily_can() -> bool:
 	return S.get("daily", {}).get("last", "") != today()
@@ -5172,19 +5242,41 @@ func _daily_rows() -> float:
 	set_t(b, "Claim" if can else "Come back tomorrow")
 	if not can:
 		set_bg(b, Color("#BDB3A6"))
-	tap(b, func():
+	var give := func(mult: int):
 		if not daily_can():
 			return
 		var dd: Dictionary = S.get("daily", {"n": 0})
 		var rr = DAYS[int(dd.get("n", 0)) % 7]
 		if rr is Dictionary:
-			add_inv(rr.k, int(rr.n))
+			add_inv(rr.k, int(rr.n) * mult)
 		else:
-			S.coins += int(rr)
+			S.coins += int(rr) * mult
 		S.daily = {"n": int(dd.get("n", 0)) + 1, "last": today()}
 		save()
 		sfx.play("win", 0.6)
-		sheet("daily"))
+		if mult > 1:
+			toast28("Double reward!")
+		sheet("daily")
+	tap(b, func(): give.call(1))
+	# 1 Dec: "2x with ad" next to Claim
+	if can:
+		var w := (b.size.x - 10.0) / 2.0
+		resize_box(b, Vector2(w, b.size.y))
+		if lbl(b):
+			lbl(b).size.x = w
+		var b2 := sub(L_sd, 27, sh_body)
+		b2.position = Vector2(w + 10.0, 200)
+		resize_box(b2, Vector2(w, b2.size.y))
+		if lbl(b2):
+			lbl(b2).size.x = w
+		set_t(b2, "2x  Watch ad")
+		set_bg(b2, Color("#F5A623"))
+		tap(b2, func():
+			if not daily_can():
+				return
+			show_ad(func(ok: bool):
+				if ok:
+					give.call(2)))
 	return _dtask_rows(270.0)
 
 func _dtask_rows(y: float) -> float:
@@ -5266,20 +5358,38 @@ func _bag_rows() -> float:
 		lbl(p).size.y = 40
 	return y + 50
 
+# 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
+# Delete my data (this phone + Google Play save), version number
+const VERSION := "0.4"
+const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
+const STORE_ID := "com.retroraja.crackersmatch.godot"
+func vib(ms: int) -> void:
+	if bool(S.get("vib", true)):
+		Input.vibrate_handheld(ms)
+
+func _set_row(y: float, title: String, small: String, btn: String, on: bool, f: Callable) -> float:
+	var r := _srow(L_ss, 5, y, "", title, small)
+	var b := kid(r, "button")
+	_sbtn(b, btn, on, false)
+	tap(b, f)
+	return y + float(r.get_meta("h")) + 8
+
 func _set_rows() -> float:
-	var on: bool = sfx.mus_on or sfx.fx_on
-	var r1 := sub(L_ss, 5, sh_body)
-	r1.position = Vector2(0, 0)
-	set_t(kid(kid(r1, "div"), "small"), "On" if on else "Off")
-	var b1 := kid(r1, "button")
-	_sbtn(b1, "On" if on else "Off", on, false)
-	tap(b1, func():
-		var v: bool = not (sfx.mus_on or sfx.fx_on)
-		sfx.set_mus(v)
-		sfx.set_fx(v)
+	var y := 0.0
+	y = _set_row(y, "Music", "Festival songs", "On" if sfx.mus_on else "Off", sfx.mus_on, func():
+		sfx.set_mus(not sfx.mus_on)
+		sheet("set"))
+	y = _set_row(y, "Sound", "Blasts and taps", "On" if sfx.fx_on else "Off", sfx.fx_on, func():
+		sfx.set_fx(not sfx.fx_on)
+		sheet("set"))
+	var vb := bool(S.get("vib", true))
+	y = _set_row(y, "Vibration", "Phone buzz on blasts", "On" if vb else "Off", vb, func():
+		S.vib = not bool(S.get("vib", true))
+		save()
+		vib(30)
 		sheet("set"))
 	var r2 := sub(L_ss, 10, sh_body)
-	r2.position = Vector2(0, 74)
+	r2.position = Vector2(0, y)
 	var spdb := kid(r2, "div", 1)
 	var cur_s := int(S.get("speed", 1))
 	var bs: Array = []
@@ -5296,18 +5406,34 @@ func _set_rows() -> float:
 				game.gspeed = [1.2, 1.65, 2.2][v - 1]
 			sfx.play("tick", 0.5)
 			sheet("set"))
-	var r3 := sub(L_ss, 18, sh_body)
-	r3.position = Vector2(0, 148)
+	y += 74
+	y = _set_row(y, "Rate us", "Tell us what you think", "Rate", true, func():
+		OS.shell_open("market://details?id=" + STORE_ID))
+	y = _set_row(y, "Share the game", "Send it to friends", "Share", true, func():
+		var link := "https://play.google.com/store/apps/details?id=" + STORE_ID
+		DisplayServer.clipboard_set(link)
+		toast28("Link copied!")
+		OS.shell_open("https://api.whatsapp.com/send?text=" + ("Play Crackers Match with me! " + link).uri_encode()))
+	y = _set_row(y, "Privacy policy", "How we use your data", "Open", true, func():
+		OS.shell_open(PRIVACY_URL))
+	var r3 := _srow(L_ss, 18, y, "", "Delete my data", "Deletes levels, coins and crackers on this phone and your Google Play save.")
 	var rb := kid(r3, "button")
+	set_t(rb, "Delete")
+	set_bg(rb, Color("#E0483E"))
 	tap(rb, func():
 		if rb.get_meta("sure", false):
-			S = {"agreed": 1}
+			var keep_cloud := int(S.get("cloud", 0))
+			S = {"agreed": 1, "cloud": keep_cloud}
 			save()
+			if cloud:
+				cloud.push()   # the Google Play save is replaced by the empty one
 			close_sheet()
-			get_tree().reload_current_scene()
+			_after(0.8, func(): get_tree().reload_current_scene())
 		else:
 			rb.set_meta("sure", true)
 			set_t(rb, "Sure?"))
+	y += float(r3.get_meta("h")) + 8
 	var p := sub(L_ss, 23, sh_body)
-	p.position = Vector2(0, 240)
-	return 258.0
+	p.position = Vector2(0, y)
+	set_t(p, "Crackers Match  v%s  by RetroRaja Games" % VERSION)
+	return y + 22.0

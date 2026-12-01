@@ -41,7 +41,8 @@ func start(a) -> void:
 	players_c.current_player_loaded.connect(func(p):
 		if p != null and str(p.display_name) != "":
 			name_txt = str(p.display_name)
-			app.S.name = name_txt
+			if int(app.S.get("name_set", 0)) == 0:   # 1 Dec: a name typed in Edit Profile stays
+				app.S.name = name_txt
 			app.save()
 			app.home_ui.menu.refresh_profile())
 	# signed in before (he tapped the button once): check quietly; the plugin's sign-in state comes back by signal

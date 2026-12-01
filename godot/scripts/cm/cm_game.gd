@@ -2401,6 +2401,24 @@ func bolt_box(r: int, c: int, col: int) -> void:
 				g.shakeT = 0.0
 				g.safe = 0.0
 			hit(p[0], p[1], {"d": i * 0.01, "pw": 1.3})
+		# 1 Dec: like a match, each removed cracker also hits the obstacles next to it (crates, steel crates,
+		# glass cabinets, pots, diyas ... once each); the gold floor under it breaks in smash() as before
+		var seen := {}
+		for p in L + [[r, c]]:
+			for dv in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				var a: int = p[0] + dv[0]
+				var bb: int = p[1] + dv[1]
+				var id := "%d,%d" % [a, bb]
+				if seen.has(id):
+					continue
+				seen[id] = 1
+				var f = at2(a, bb)
+				if f != null and f.has("ob"):
+					var pp := [a, bb]
+					at(0.04, func():
+						var g = at2(pp[0], pp[1])
+						if g != null and g.has("ob"):
+							hit_ob(g, pp, false))
 		var m = b[r][c]
 		if m != null:
 			m.shakeT = 0.0

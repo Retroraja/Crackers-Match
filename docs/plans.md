@@ -357,3 +357,13 @@ clay pot; first hit cracks it, last hit bursts it its own way.
 Now all 8 specials are unlocked by level 40, then nothing new comes. He noted that "something new every 5 levels"
 would also use things up fast. Idea: unlock specials about every 10 levels so the 8th comes near level 80; a new
 obstacle or board trick halfway between (levels 5, 15, 25...); a reward chest every 10 levels.
+
+## 1 Dec — AdMob real IDs (use only at public launch; closed test keeps Google test IDs)
+- App ID: ca-app-pub-2669470259590353~3635390922
+- Rewarded ad unit "Rewarded All": ca-app-pub-2669470259590353/3762936320
+
+## 1 Dec — Avatars ready (P1 Edit Profile)
+18 little-cartoon Canva avatars saved in godot/art/avatars/: kabaddi, police, heroine, thatha, army, village_head, spy, comedy, villain, auto_driver, angry_young, college, king, robot, don, belle, mother, mass_hero.
+
+## After this build (asked 1 Dec): Play Store listing assets like Royal Match
+512 icon, 1024x500 feature graphic, 5+ phone screenshots with big bold captions at the bottom (e.g. "BLAST THE CRACKERS!"), short + full description.

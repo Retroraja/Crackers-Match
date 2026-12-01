@@ -127,3 +127,10 @@ same as before on old levels; 70 and 75 were eased. He plays and tells.
 - 18 Nov: breakables (pot, soda, coconut, matchbox, newspaper, bangles, gift, diyas), cabinets per type.
 - 18-19 Nov: speed work (videos test, board baking, man drawn once) -> led to fps-rules.md and picture areas.
 - 20 Nov: level card pause, back button, picture-based areas (see git history for that APK's list).
+
+## 0.4 (code 5) — closed-testing release, 1 Dec
+Player build: no Test button, FPS number or Win now (const RELEASE in cm_app.gd). Edit Profile (scripts/app/profile_edit.gd,
+18 avatars + 4 frames from tools/pic/avatar_build.py), tall-phone level layout (board/meter down by half the extra height,
+top colour to the edge), smoother scroll with bounce, 12-task daily pool (1 easy/1 medium/1 hard), trophy coins 20/40/80,
+Colour Matchbox hits obstacles next to every cracker it removes, full Settings (Music/Sound/Vibration, Rate, Share,
+Privacy, Delete my data, version), Daily 2x with ad + opens once a day, win streak (rocket/bomb/matchbox). Google TEST ad IDs.
