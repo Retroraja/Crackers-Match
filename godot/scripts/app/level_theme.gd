@@ -110,8 +110,8 @@ static func apply(app, i: int) -> void:
 	app.theme_base = base
 	paint_slots(app)
 	# cream board floor with an edge in the area colour (the floor picture is baked when the level starts)
-	app.game.floor_a = Color("#EFE3C6")
-	app.game.floor_b = Color("#F8F0DC")
+	app.game.floor_a = Color("#CAC3EE")   # 4 Dec: light lavender cells (approved)
+	app.game.floor_b = Color("#D8D2F3")   # thin lighter lines
 	app.game.floor_edge = base.darkened(0.35)
 
 static func paint_slots(app) -> void:

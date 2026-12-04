@@ -58,7 +58,7 @@ const BAN := {
 	"wall": ["Crate Wall", "Match next to the wall 3 times. It breaks and both diyas fly to your target.", "art/plank.webp", null],
 	"hole": ["Hidden Hole", "Break the crates around it. Crackers fall in and fill the hole.", "art/crate.webp", null],
 	"helper": ["Helper Bombs", "Bombs are hidden among the crates. Tap one: it blasts and sets off the others!", null, 10],
-	"cab_bottles": ["Soda Bottle Cabinet", "A new cabinet! Match next to it to break the glass, then every hit pops one bottle crate.", "art/cab-bottles-door.webp", null],
+	"cab_bottles": ["Soda Bottle Cabinet", "A new cabinet! Match next to it to break the glass, then every hit bursts one soda bottle.", "art/cab-bottles-full.webp", null],
 	"cab_cups": ["Tea Cup Cabinet", "Match next to it. The first hit opens it, then every hit blasts one stack of cups.", "art/cab-cups-door.webp", null],
 	"cab_kaapi": ["Kaapi Cabinet", "Filter coffee! Match next to it to open it, then every hit knocks out one kaapi set.", "art/cab-kaapi-door.webp", null],
 	"cab": ["Sweet Shop Cabinet", "Match next to it. The first hit breaks the glass doors, then every hit blasts one sweet plate.", "art/cab-door.webp", null],
@@ -832,7 +832,9 @@ func _build_game() -> void:
 	game.level_lost.connect(lost)
 	game.fly.connect(fly)
 	game.cheer.connect(cheer)
+	game.buzz.connect(func(ms: int, amp: float): vib(ms, amp))
 	game.big.connect(func():
+		vib(40, 0.5)
 		face.mood("wow", 1.3)
 		pop_face())
 	game.meter.connect(_on_meter)
@@ -4543,6 +4545,8 @@ func _dev(a: Dictionary) -> void:
 	elif t == "auto":
 		if a.has("maxfps"):
 			Engine.max_fps = int(a.maxfps)
+		if a.has("ts"):
+			Engine.time_scale = float(a.ts)   # 4 Dec: faster balance checks
 		# plays levels by itself: hint moves until the level ends, then Next / Try again, for N levels
 		var n_lv := int(a.get("n", 2))
 		open_modal(L_card.root, false)
@@ -4617,6 +4621,28 @@ func _dev(a: Dictionary) -> void:
 					else:
 						game.act(h.r, h.c, h.dr, h.dc)
 		print("AUTO done played=", played)
+		get_tree().quit()
+	elif t == "cabtest":
+		# 4 Dec dev: hit the first soda cabinet 8 times (glass, 6 bottles, burst) with screenshots
+		open_modal(L_card.root, false)
+		open_modal(L_hard.root, false)
+		start(lv)
+		await get_tree().create_timer(2.0).timeout
+		var BB = null
+		for rr in game.R:
+			for cc in game.C:
+				var e = game.b[rr][cc]
+				if BB == null and e != null and e.has("ob") and e.ob.t == "big":
+					BB = e.ob.B
+		for n in 8:
+			game.hit_big(BB, false)
+			for q in [0.05, 0.2, 0.35, 0.55]:
+				await get_tree().create_timer(0.15 if q > 0.05 else 0.05).timeout
+				if a.has("shots"):
+					get_viewport().get_texture().get_image().save_png("%s-%d-%.2f.png" % [a.shots, n, q])
+			await get_tree().create_timer(0.3).timeout
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png(a.shots + "-end.png")
 		get_tree().quit()
 	elif t == "ban":
 		banner(String(a.get("k", "chakra")), Callable())
@@ -4946,7 +4972,7 @@ func shop_ads_left() -> int:
 # 1 Dec: the Daily sheet opens by itself once a day when the gift is not claimed yet (home screen, nothing else open)
 var _dpop_idle := 0
 func daily_auto() -> void:
-	var calm: bool = home_ui and home_ui.home.visible and home_ui.TUT == 0 and home_ui.menu.at_home() \
+	var calm: bool = home_ui and home_ui.visible and home_ui.home.is_visible_in_tree() and not (title_s and title_s.visible) and home_ui.TUT == 0 and home_ui.menu.at_home() \
 		and not street.busy and not L_sh.root.visible and not L_ban.root.visible and not L_got.root.visible \
 		and not (lives_box and lives_box.root.visible) and not (prof_edit and prof_edit.visible) \
 		and not (ask_box and ask_box.root.visible) and not (exit_box and exit_box.root.visible) and fakead == null
@@ -5360,12 +5386,19 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.4"
+const VERSION := "0.5"
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
-func vib(ms: int) -> void:
-	if bool(S.get("vib", true)):
-		Input.vibrate_handheld(ms)
+var _vib_last := 0
+func vib(ms: int, amp: float = -1.0) -> void:
+	# 4 Dec: soft haptics like Dream Mania - short, light, never stacked (min 60 ms between buzzes)
+	if not bool(S.get("vib", true)):
+		return
+	var now := Time.get_ticks_msec()
+	if now - _vib_last < 60:
+		return
+	_vib_last = now
+	Input.vibrate_handheld(ms, amp)
 
 func _set_row(y: float, title: String, small: String, btn: String, on: bool, f: Callable) -> float:
 	var r := _srow(L_ss, 5, y, "", title, small)

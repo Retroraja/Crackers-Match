@@ -13,13 +13,14 @@ signal fly(k, x: float, y: float)     # a goal piece flies to the HUD (colours);
 signal cheer(c: int)
 signal big()
 signal meter(n: int)
-signal daily_ev(k: String, n: int)   # 23 Nov daily tasks: make_rocket, fire_chakra, break
+signal daily_ev(k: String, n: int)
+signal buzz(ms: int, amp: float)   # 4 Dec: soft haptics (app.vib checks Settings + min gap)   # 23 Nov daily tasks: make_rocket, fire_chakra, break
 
 var gspeed := 1.2   # web GSPEED: speed x1 = 1.2, x2 = 1.65, x3 = 2.2
 var mN := 0
 
-const COL := ["#E8123C", "#1E5BFF", "#0DB865", "#2B3FBF", "#8A2BE2", "#FF6A00"]  # fx.js COL (big smash)
-const COLS := {0: "#E8343B", 1: "#2F6FE0", 2: "#3DBB4A", 3: "#FFD24A", 4: "#8B5CF6", 5: "#FF8A1A"}  # b27 COLS (small pieces)
+const COL := ["#E8123C", "#1E5BFF", "#0DB865", "#2B3FBF", "#8A2BE2", "#2A2A30"]  # 4 Dec: kind 5 is now the black cracker  # fx.js COL (big smash)
+const COLS := {0: "#E8343B", 1: "#2F6FE0", 2: "#3DBB4A", 3: "#FFD24A", 4: "#8B5CF6", 5: "#3A3A44"}  # b27 COLS (small pieces)
 const ID := {"rocket": 6, "flowerpot": 7, "chakra": 8, "skyshot": 9, "atom": 10, "sparkler": 11, "wala": 12, "rail": 13, "matchbox": 14}
 const OT := {"coin": {"hp": 1, "k": "b"}, "crate": {"hp": 1, "k": "b"}, "steel": {"hp": 2, "k": "b"}, "gold": {"hp": 1, "k": "f"}, "hole": {"hp": 999, "k": "b"}, "big": {"hp": 999, "k": "b"},
 	# 18 Nov breakables (approved preview v3.1): 1 cell each, stay in place like a crate
@@ -96,8 +97,8 @@ var fly3d: CMFly
 var sfx: Sfx
 var lite := false
 var floor_node: Node2D
-var floor_a := Color("#CEC6EC")   # 26 Nov: level theme sets these (cream floor, edge in the area colour)
-var floor_b := Color("#DCD6F2")
+var floor_a := Color("#CAC3EE")   # 26 Nov: level theme sets these (cream floor, edge in the area colour)
+var floor_b := Color("#D8D2F3")
 var floor_edge := Color("#3A1466")
 
 func rnd(a: float, b_: float) -> float:
@@ -118,6 +119,13 @@ func _init() -> void:
 			for part in ["base", "items", "door"]:
 				IC["cab-%s-%s" % [v, part]] = load("res://art/cab-%s-%s.webp" % [v, part])
 	IC["crate2_top"] = _top_half(IC["crate2"])
+	# 4 Dec: new soda cabinet - damage stages, one picture per grape bottle, grape splash flipbooks
+	for i in range(1, 8):
+		IC["cab-bottles-base%d" % i] = load("res://art/cab-bottles-base%d.webp" % i)
+	for j in 6:
+		IC["cab-bottles-b%d" % j] = load("res://art/cab-bottles-b%d.webp" % j)
+	for v in 3:
+		IC["grape%d" % v] = load("res://art/fx/grape_splash%d.webp" % v)
 	PAINT = {"": load("res://ui/img/8ac48ac9b449.png"), "bottles": load("res://art/brk/goal_bottles.png"),
 		"cups": load("res://art/brk/goal_cups.png"), "kaapi": load("res://art/brk/goal_kaapi.png")}
 	var g := Gradient.new()
@@ -940,8 +948,28 @@ func hit_fl(r: int, c: int) -> void:
 			gold_changed()
 		sync()
 
+# 4 Dec: smart special spot (off with -- --nosmart for balance checks)
+var SMART_SP := not Array(OS.get_cmdline_user_args()).has("--nosmart")
+func _cell_next_to_special(cells: Array):
+	var best = null
+	for z in cells:
+		for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+			var e = at2(z[0] + d[0], z[1] + d[1])
+			if e == null or e.has("ob") or e.has("toy"):
+				continue
+			if int(e.get("k", -1)) >= 6:
+				var inside := false
+				for w in cells:
+					if w[0] == z[0] + d[0] and w[1] == z[1] + d[1]:
+						inside = true
+				if not inside:
+					return z
+	return best
+
 # ------------------------------------------------------------------ a match
 func blast(g: Array, pref) -> void:
+	buzz.emit(12, 0.25)
+	_land_buzzed = false
 	var mk := false
 	var seen := {}
 	for q in g:
@@ -975,6 +1003,11 @@ func blast(g: Array, pref) -> void:
 						for z in q.cells:
 							if z[0] == p[0] and z[1] == p[1]:
 								sp = p
+			# 4 Dec (more combos, Dream Mania): if a cell of THIS match touches a special already on the board,
+			# the new special forms there, so the two sit side by side. Same number of specials; never a random spot.
+			var nb = _cell_next_to_special(q.cells) if SMART_SP else null
+			if nb != null:
+				sp = nb
 			if sp == null:
 				sp = q.cells[q.cells.size() >> 1]
 		var i := 0
@@ -1369,6 +1402,7 @@ func act(r: int, c: int, dr: int, dc: int, retry: bool = false) -> void:
 	var r2 := r + dr
 	var c2 := c + dc
 	if sfx: sfx.play("swap", 0.6)
+	buzz.emit(6, 0.1)
 	swap(r, c, r2, c2, func(okA, okB):
 		var g: Array = []
 		for q in find():
@@ -1503,6 +1537,7 @@ func _process(delta: float) -> void:
 	_process2(delta)
 	perf_add("logic", Time.get_ticks_usec() - _t0)
 
+var _land_buzzed := true
 func _process2(delta: float) -> void:
 	if b.is_empty() or stopped:
 		return
@@ -1515,6 +1550,9 @@ func _process2(delta: float) -> void:
 	gravity()
 	var f := fall(dt)
 	if not over and not paused:
+		if f.landed and not _land_buzzed:
+			_land_buzzed = true
+			buzz.emit(8, 0.15)   # once per cascade
 		if f.landed or dirty:
 			dirty = false
 			# once the goal is done (or the end sequence runs) new crackers only fall, they do not match again
@@ -1961,7 +1999,9 @@ class CMFloor extends Node2D:
 		for r in g.R:
 			for k in g.C:
 				if not g.hole(r, k):
-					draw_rect(Rect2(OX + k * u, OY + r * u, u, u), g.floor_a if (r + k) % 2 else g.floor_b)
+					# 4 Dec: Royal Match style cells - thin lighter line (floor_b) around each soft-cornered cell (floor_a), no checker
+					draw_rect(Rect2(OX + k * u, OY + r * u, u, u), g.floor_b)
+					g_fill(OX + k * u + 1.2, OY + r * u + 1.2, u - 2.4, u - 2.4, u * 0.08, g.floor_a)
 	func g_fill(x: float, y: float, w: float, h: float, rad: float, col: Color) -> void:
 		draw_colored_polygon(g.rr_poly(x, y, w, h, rad), col)
 
@@ -1973,6 +2013,7 @@ func snd(n: String, o: Dictionary = {}) -> void:
 
 # sound.js SFX.special
 func special_sound(k: int) -> void:
+	buzz.emit(25, 0.4)
 	if k == 6 or k == 15 or k == 16:
 		snd("swoosh", {"v": 0.4, "rate": 1.3})
 		snd("rocket", {"v": 0.85})
@@ -2877,9 +2918,13 @@ const CAB_V := {"B": "bottles", "U": "cups", "Q": "kaapi"}
 const CAB_R := {"": CR_R,
 	"kaapi": [[23, 61, 54, 58], [80, 61, 54, 58], [137, 61, 54, 58], [23, 144, 54, 58], [80, 144, 54, 58], [137, 144, 54, 58]],
 	"cups": [[23, 84, 54, 42], [80, 84, 54, 42], [137, 84, 54, 42], [23, 160, 54, 42], [80, 160, 54, 42], [137, 160, 54, 42]],
-	"bottles": [[23, 63, 54, 62], [80, 63, 54, 62], [137, 63, 54, 62], [23, 140, 54, 62], [80, 140, 54, 62], [137, 140, 54, 62]]}
+	"bottles": [[43.5, 96.9, 77.5, 33.0], [123.1, 98.7, 76.9, 30.8], [81.6, 74.5, 78.1, 36.0], [43.1, 166.6, 76.9, 30.1], [125.7, 166.2, 77.5, 32.3], [77.8, 145.0, 76.9, 31.6]]}
 func _cab_tex(BB: Dictionary, part: String) -> Texture2D:
 	var v: String = BB.get("v", "")
+	if v == "bottles" and part == "base":
+		var lvd: int = mini(7, (0 if BB.get("door", 0) else 1) + int(BB.get("hits", 0)))
+		if lvd > 0:
+			return IC["cab-bottles-base%d" % lvd]
 	return IC["cab-%s" % part] if v == "" else IC["cab-%s-%s" % [v, part]]
 const CR_K := [0, 1, 2, 1, 2, 0]
 const CR_C := [["#FF9E2A", "#FFC25A", "#E07B12", "#FFE3A0"], ["#FF8A00", "#FFB43A", "#D85E00", "#FFD06A"], ["#F7F1E0", "#E8DFC6", "#FFFFFF", "#C9CCD8"]]
@@ -2904,7 +2949,8 @@ func _draw_cab(BB: Dictionary, x: float, y: float, s: float) -> void:
 	var tr := Transform2D(0.0, Vector2(x + Wd / 2, y + Hd / 2 + Hd * 0.45)) * Transform2D(sin(BB.sq * 22.0) * BB.sq * 0.035, Vector2.ZERO) * Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(0, -Hd * 0.45))
 	draw_set_transform_matrix(tr)
 	draw_texture_rect(_cab_tex(BB, "base"), Rect2(ox, oy, dw, dh), false)
-	for L in BB.cracks:
+	var isb: bool = BB.get("v", "") == "bottles"
+	for L in ([] if isb else BB.cracks):
 		var p1 := PackedVector2Array()
 		var p2 := PackedVector2Array()
 		for q in L:
@@ -2914,7 +2960,25 @@ func _draw_cab(BB: Dictionary, x: float, y: float, s: float) -> void:
 		draw_polyline(p2, Color(50 / 255.0, 18 / 255.0, 2 / 255.0, 0.85), 1.4 * sc, true)
 	var it: Texture2D = _cab_tex(BB, "items")
 	var RR: Array = CAB_R.get(BB.get("v", ""), CR_R)
-	for j in RR.size():
+	if isb:
+		# each bottle is its own picture (they overlap); a bottle about to burst swells for 0.12 s
+		for j in RR.size():
+			var bul: float = float(BB.get("bul", {}).get(j, -9.0))
+			var age := clock - bul
+			if BB.done.has(j) and not (age >= 0.0 and age < 0.12):
+				continue
+			var tx: Texture2D = IC["cab-bottles-b%d" % j]
+			if age >= 0.0 and age < 0.12:
+				var q := age / 0.12
+				var r0: Array = RR[j]
+				var cxp: float = ox + (r0[0] + r0[2] / 2.0) * sc
+				var cyp: float = oy + (r0[1] + r0[3] / 2.0) * sc
+				var kx := 1.0 + 0.2 * q
+				var ky := 1.0 + 0.3 * q
+				draw_texture_rect(tx, Rect2(cxp + (ox - cxp) * kx, cyp + (oy - cyp) * ky, dw * kx, dh * ky), false)
+			else:
+				draw_texture_rect(tx, Rect2(ox, oy, dw, dh), false)
+	for j in (0 if isb else RR.size()):
 		if BB.done.has(j):
 			continue
 		var r: Array = RR[j]
@@ -2925,7 +2989,7 @@ func _draw_cab(BB: Dictionary, x: float, y: float, s: float) -> void:
 		draw_texture_rect(_cab_tex(BB, "door"), Rect2(ox, oy, dw, dh), false)
 		# 18 Nov: a subtle painted picture of what is inside, on each closed door (no numbers)
 		var pv: String = BB.get("v", "")
-		var pt: Texture2D = PAINT.get(pv)
+		var pt: Texture2D = null if pv == "bottles" else PAINT.get(pv)
 		if pt != null:
 			var ps := dw * (0.3 if pv == "kaapi" else 0.24)
 			var pc := Color(1, 0.96, 0.88, 0.34)
@@ -3006,14 +3070,19 @@ func hit_big(BB: Dictionary, blast_: bool) -> void:
 func _break_cover(BB: Dictionary) -> void:
 	var g: Dictionary = BB.geo
 	var sc: float = g.sc
-	snd("thud", {"v": 0.8, "rate": 1.2})
-	snd("tick", {"v": 0.7, "rate": 1.6})
-	var x0: float = CG.IX - 3
-	var y0: float = CG.IY - 3
-	var cw: float = CG.IW + 6
-	var ch: float = CG.IH + 6
+	var isb: bool = BB.get("v", "") == "bottles"
+	if isb:
+		snd("ob_bangle", {"v": 1.0})       # 4 Dec: the glass front shatters
+		snd("ob_crate_hit", {"v": 0.5})
+	else:
+		snd("thud", {"v": 0.8, "rate": 1.2})
+		snd("tick", {"v": 0.7, "rate": 1.6})
+	var x0: float = CAB_IN[0] if isb else CG.IX - 3
+	var y0: float = CAB_IN[1] if isb else CG.IY - 3
+	var cw: float = CAB_IN[2] if isb else CG.IW + 6
+	var ch: float = CAB_IN[3] if isb else CG.IH + 6
 	var door: Texture2D = IC["cab-door"]
-	var pieces := [[_rectp(x0, y0, cw / 2, ch), {"dir": -1, "big": 1}], [_rectp(x0 + cw / 2, y0, cw / 2, ch), {"dir": 1, "big": 1}]]
+	var pieces := [] if isb else [[_rectp(x0, y0, cw / 2, ch), {"dir": -1, "big": 1}], [_rectp(x0 + cw / 2, y0, cw / 2, ch), {"dir": 1, "big": 1}]]
 	for i in 14:
 		var gx := x0 + 9 + rnd(0, cw - 40)
 		var gy := y0 + 9 + rnd(0, ch - 40)
@@ -3044,6 +3113,9 @@ func _break_plate(BB: Dictionary, d: float) -> void:
 	var r: Array = RR[j]
 	var kind: int = CR_K[j]
 	BB.done[j] = 1
+	if BB.get("v", "") == "bottles":
+		_pop_bottle(BB, j, r, d)
+		return
 	at(d, func():
 		if not BB.has("geo"):
 			return
@@ -3087,9 +3159,63 @@ func _break_plate(BB: Dictionary, d: float) -> void:
 			goal[BB.gk] -= 1
 			goal_changed.emit(goal))
 
+const CAB_IN := [25.5, 61.7, 189.0, 141.3]   # 4 Dec: glass front of the soda cabinet (240 space)
+
+# 4 Dec: one grape bottle bursts - it swells (drawn in _draw_cab), then glass bits, a pre-made grape splash
+# flipbook, a few wood splinters from the new damage, and the wet splash sound
+func _pop_bottle(BB: Dictionary, j: int, r: Array, d: float) -> void:
+	if not BB.has("bul"):
+		BB.bul = {}
+	BB.bul[j] = clock + d
+	at(d + 0.12, func():
+		if not BB.has("geo"):
+			return
+		var g: Dictionary = BB.geo
+		var sc: float = g.sc
+		var c := _p2s(BB, r[0] + r[2] / 2.0, r[1] + r[3] / 2.0)
+		var tx: Texture2D = IC["cab-bottles-b%d" % j]
+		for q in 7:
+			var px: float = r[0] + rnd(0.1, 0.9) * r[2]
+			var py: float = r[1] + rnd(0.1, 0.9) * r[3]
+			var z: float = rnd(5, 11)
+			var P := [Vector2(px - z, py - z * 0.5), Vector2(px + z, py - z * 0.3), Vector2(px + z * 0.2, py + z * 0.8)]
+			var cp := _crop(tx, P, sc)
+			var qq := _p2s(BB, cp.cx, cp.cy)
+			fly3d.fly(cp, qq.x, qq.y, {"s0": 1.6, "vx": rnd(-260, 260), "vy": -rnd(220, 480), "vz": rnd(0.8, 1.3), "zmax": rnd(0.7, 1.1), "wx": rnd(-8, 8), "wy": rnd(-8, 8), "vr": rnd(-6, 6), "g": 1300.0})
+		_grape_splash(c.x, c.y, 1.6)
+		var e0 := Vector2(g.cx + rnd(-0.45, 0.45) * U * 2.0, g.cy - U * 0.95)
+		deb.bits(e0.x, e0.y, 8, CR_BODY, 5, 1.2, {"shape": "tri"})
+		BB.sq = 1.0
+		var v := randi() % 3
+		snd("ob_splash%d" % v, {"v": 0.95})
+		snd("ob_crate_hit", {"v": 0.45})
+		flash = maxf(flash, 0.06)
+		if goal.get(BB.gk, 0) > 0:
+			goal[BB.gk] -= 1
+			goal_changed.emit(goal))
+
+func _grape_splash(x: float, y: float, k: float) -> void:
+	var tex: Texture2D = IC["grape%d" % (randi() % 3)]
+	var sz: float = U * 4.7 * k
+	var flip := 1.0 if randf() < 0.5 else -1.0
+	var rot := rnd(-0.5, 0.5)
+	fx.append({"k": "obj", "a": 0.0, "l": 0.6, "fn": func(a: float, _dt: float):
+		var f := int(a * 30.0)
+		if f >= 18:
+			return false
+		draw_set_transform(Vector2(x, y), rot, Vector2(flip, 1.0))
+		draw_texture_rect_region(tex, Rect2(-sz / 2, -sz / 2, sz, sz), Rect2((f % 6) * 260, (f / 6) * 260, 260, 260))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return true})
+
 func _cab_down(BB: Dictionary) -> void:
 	var g: Dictionary = BB.geo
 	var sc: float = g.sc
+	var isb: bool = BB.get("v", "") == "bottles"
+	if isb:
+		_grape_splash(g.cx, g.cy, 2.0)
+		snd("ob_crate", {"v": 1.0})
+		snd("bk_thud", {"v": 0.8})
 	for r in range(BB.r, BB.r + BB.h):
 		for c in range(BB.c, BB.c + BB.w):
 			if at2(r, c) != null:
@@ -3098,12 +3224,12 @@ func _cab_down(BB: Dictionary) -> void:
 	var rws: int = BB.h * 2
 	for i in cols:
 		for j in rws:
-			var x0: float = CG.FX + CG.FW * i / cols
-			var y0: float = CG.FY - 16 + (CG.FH + 16) * j / rws
-			var w: float = CG.FW / cols + (16.0 if i == cols - 1 else 0.0)
-			var h: float = (CG.FH + 16) / rws
+			var x0: float = (240.0 * i / cols) if isb else CG.FX + CG.FW * i / cols
+			var y0: float = (240.0 * j / rws) if isb else CG.FY - 16 + (CG.FH + 16) * j / rws
+			var w: float = (240.0 / cols) if isb else CG.FW / cols + (16.0 if i == cols - 1 else 0.0)
+			var h: float = (240.0 / rws) if isb else (CG.FH + 16) / rws
 			var P := [Vector2(x0 + rnd(-3, 3), y0 + rnd(-3, 3)), Vector2(x0 + w + rnd(-3, 3), y0 + rnd(-3, 3)), Vector2(x0 + w + rnd(-3, 3), y0 + h + rnd(-3, 3)), Vector2(x0 + rnd(-3, 3), y0 + h + rnd(-3, 3))]
-			var pc := _crop(IC["cab-base"], P, sc)
+			var pc := _crop(_cab_tex(BB, "base") if isb else IC["cab-base"], P, sc)
 			var q := _p2s(BB, pc.cx, pc.cy)
 			var dx := i - (cols - 1) / 2.0
 			var dy := j - (rws - 1) / 2.0

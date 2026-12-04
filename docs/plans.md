@@ -1,3 +1,20 @@
+# BUILD 0.5 (code 7, 4 Dec) — APK only. In it (full notes: claude.ai project doc claude/next-build-list-24nov.md):
+#  - Phone icon = big polished rocket on cream with plain gold frame (previews/icons/store_icon_512.png re-made: the
+#    1 Dec file was never committed). App name "Crackers Match". Godot logo at start KEPT (his call, branding).
+#  - Daily sheet no longer pops over the title (daily_auto checks home_ui.visible + title hidden).
+#  - Soft haptics (vibrate permission added; it was missing, so old vib() never buzzed): swap 6ms/.1, match 12/.25,
+#    landing once per cascade 8/.15, special 25/.4, big combo 40/.5; min 60 ms gap; Settings switch respected.
+#  - More combos: a new special forms on the matched cell touching an existing special (player + cascades).
+#    Refill "lean" (item c) left out on purpose (would make levels easier). Auto-play (-- --nosmart to compare):
+#    no sign of easier levels (bot can't use combos, so humans will feel it more).
+#  - Board cells: light lavender #CAC3EE, thin lighter lines #D8D2F3, slightly soft corners, no checker.
+#  - New normal crackers b0 red (thin white lines), b1 blue pouch, b2 green net ball, b5 BLACK canister (was orange);
+#    kind-5 blast colour -> charcoal. Effects/sounds unchanged.
+#  - All specials (b3,b4,b6-b19, b+t pictures) polished + widened, same designs, 300 px.
+#  - Soda cabinet: arched wooden cabinet, glass front breaks first, 6 grape bottles (2+1 per shelf) burst one per hit
+#    (swell, glass bits, grape splash flipbook art/fx/grape_splash0-2, sfx ob_splash0-2), real damage stage every hit
+#    (art/cab-bottles-base1..7), final burst. Levels 15/70/90 re-laid: 9 wide, narrow top, 3 cabinets in each side wing,
+#    moves 23 -> 26 (36 bottles instead of 24). Dev check: -- --t=cabtest --lv=15 --shots=/tmp/x
 # PLAY GAMES SETUP (26 Nov, he did it in Play Console):
 #   app com.retroraja.crackersmatch.godot, AAB v2 (API 36) on Internal testing. Cloud project crackers-match.
 #   Play Games Project ID (app id) = 37177410253. Saved Games ON. Both clients saved. SETUP DONE 26 Nov 17:40.
