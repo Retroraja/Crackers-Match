@@ -15,6 +15,10 @@ OUT = os.path.join(G, "street/pics")
 os.makedirs(OUT, exist_ok=True)
 W, H = 1080, 2338
 SKY = Image.open(os.path.join(G, "street/art/sky.png")).convert("RGBA")
+# 5 Dec: daytime blue sky for the factory-yard Area 1
+_g = np.linspace(0, 1, 512)[:, None]
+_top = np.array([88, 156, 226, 255]); _bot = np.array([206, 230, 246, 255])
+SKYDAY = Image.fromarray((np.repeat((_top + (_bot - _top) * _g)[:, None, :], 4, axis=1)).astype(np.uint8), "RGBA")
 
 AREAS = {
     1: {"n": 10, "pics": [("a1p0", [0, 1, 2]), ("a1p1", [3, 4, 5, 6]), ("a1p2", [7, 8, 9])], "sky": True},
@@ -26,6 +30,9 @@ AREAS = {
     # 5 Dec: Area 1 as ONE wide picture (all 10 builds on one screen) -> a1w.json, a1w_p0*.webp
     # camera: --area=1 --p=0,58,78 --l=-0.5,0,17 (fov 52) -> RENDER_DIR/a1w
     11: {"n": 10, "pics": [("a1w", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], "sky": True, "pre": "a1w"},
+    # 5 Dec (his pick): Area 1 = the cracker FACTORY YARD, close camera, factory = last build
+    # renders: tools/pic/factory_concept.tscn -- --stages=0,...,10 --p=2,11,-30 --l=0,1,-55 --w=1620 --h=3507 --out=RENDER_DIR/a1f
+    12: {"n": 10, "pics": [("a1f", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], "sky": "day", "pre": "a1f"},
 }
 ONLY = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [1, 2, 3, 4]   # e.g. "3": only that area
 
@@ -33,7 +40,7 @@ ONLY = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [1, 2,
 def load(path, sky, night=0.0):
     im = Image.open(path).convert("RGBA")
     if sky:
-        b = SKY.resize(im.size, Image.BICUBIC)
+        b = (SKYDAY if sky == "day" else SKY).resize(im.size, Image.BICUBIC)
         if night > 0:
             a = np.asarray(b).astype(np.float32)
             k = np.array([1 + (0.22 - 1) * night, 1 + (0.24 - 1) * night, 1 + (0.48 - 1) * night, 1.0], np.float32)

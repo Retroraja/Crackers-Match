@@ -1,3 +1,13 @@
+# Build 0.7 (code 9) - 5 Dec (test build, RELEASE false)
+1. AREA 1 = THE CRACKER FACTORY YARD (his pick): close camera in front of the factory, no road, no long street.
+   Start = green plot marked with pegs + rope + "Crackers Factory" sign, materials waiting, pond, bench, flowers.
+   Builds: fence, water tank, store room, drying yard with boxes, packing shed, tea stall, temple, loaded cart,
+   Diwali lights, and LAST the factory. Daytime light + blue sky.
+   Scene: godot/tools/pic/factory_concept.gd (renders s0..s10 + night) -> make_pics.py area 12 -> street/pics/a1f*.
+   Game: pic_street.gd FACTORY_A1 (false = the wide street a1w). Builds zoom 1.5x (factory 1.15x).
+2. Zoom never goes past the picture edge (no more purple strip at the top).
+3. Goal text: kind 5 is "teal" now (was "orange"), Levels.COLNAME.
+
 # Build 0.6 (code 8) - 5 Dec (test build, RELEASE false)
 1. Welcome Back gifts (3+ days away): 3 days, Day 1 now, Day 2/3 next days, a missed day ends them. Each day: free start
    Rocket + Bomb for 15 min (fb_until) + unlimited lives 30 min; Day 2 + Colour Matchbox, Day 3 + 300 coins. Replaces

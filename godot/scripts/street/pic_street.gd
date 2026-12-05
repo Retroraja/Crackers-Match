@@ -15,12 +15,27 @@ var _drag := {}
 # 5 Dec: Area 1 is ONE wide picture (all builds on one screen, no sliding). The old close-up pictures (a1.json)
 # are kept: set false to go back (also saved on branch save/area1-multi-pictures).
 const WIDE_A1 := true
+# 5 Dec (his pick): Area 1 = the cracker FACTORY YARD (a1f.json): close camera, everything built round the factory,
+# the factory is the last build. false = the wide street (a1w.json) above.
+const FACTORY_A1 := true
+const A1F_NAMES := ["Put up the Fence", "Build the Water Tank", "Build the Store Room", "Make the Drying Yard",
+	"Build the Packing Shed", "Open the Tea Stall", "Build the Temple", "Load the Cart", "Hang the Diwali Lights",
+	"Build the Crackers Factory"]
+const A1F_KIND := ["lamp", "house", "house", "stall", "stall", "stall", "house", "stall", "lamp", "house"]
+
+func _a1_tasks(L0: Dictionary) -> Array:
+	var T: Array = L0.tasks.duplicate(true)
+	if FACTORY_A1:
+		for i in mini(T.size(), A1F_NAMES.size()):
+			T[i].n = A1F_NAMES[i]
+			T[i]["kind"] = A1F_KIND[i]
+	return T
 
 func _ready() -> void:
 	cam = Camera3D.new()
 	add_child(cam)
 	var L0: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://street/layout.json"))
-	TASKS = L0.tasks
+	TASKS = _a1_tasks(L0)
 	view = Control.new()
 	view.name = "pic_street"
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -36,7 +51,11 @@ func _load(a: int) -> void:
 	for p in pics:
 		p.queue_free()
 	pics.clear()
-	var jf := "res://street/pics/a1w.json" if (a == 1 and WIDE_A1) else "res://street/pics/a%d.json" % a
+	var jf := "res://street/pics/a%d.json" % a
+	if a == 1 and FACTORY_A1:
+		jf = "res://street/pics/a1f.json"
+	elif a == 1 and WIDE_A1:
+		jf = "res://street/pics/a1w.json"
 	D = JSON.parse_string(FileAccess.get_file_as_string(jf))
 	for P in D.pics:
 		var c := Control.new()
@@ -156,7 +175,7 @@ func set_area(a: int) -> void:
 	area = a
 	if a == 1:
 		var L0: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://street/layout.json"))
-		TASKS = L0.tasks
+		TASKS = _a1_tasks(L0)
 	elif a == 2:
 		TASKS = ShopArea.TASKS.duplicate(true)
 	elif a == 4:
@@ -216,7 +235,9 @@ func story_clear() -> void:
 # Area 1 end: the factory picture fades to its dusk render (rendered with the street's night light)
 var _dusk_r: TextureRect
 func dusk(d: float) -> void:
-	var dp := "res://street/pics/a1w_dusk.webp" if _wide() else "res://street/pics/a%d_dusk.webp" % area
+	var dp := "res://street/pics/a%d_dusk.webp" % area
+	if _wide():
+		dp = "res://street/pics/a1f_dusk.webp" if FACTORY_A1 else "res://street/pics/a1w_dusk.webp"
 	if not ResourceLoader.exists(dp):
 		var tw := view.create_tween()
 		tw.tween_method(night, 0.0, 0.7, d)
@@ -575,7 +596,7 @@ func _img(path: String) -> TextureRect:
 	return t
 
 func _wide() -> bool:
-	return area == 1 and WIDE_A1 and pics.size() == 1
+	return area == 1 and (WIDE_A1 or FACTORY_A1) and pics.size() == 1
 
 func _site_pic(i: int) -> Vector2:
 	for S in D.pics[0].st:
@@ -587,13 +608,17 @@ func _site_pic(i: int) -> Vector2:
 # soft gold glow, hold ~2 s, then ease back out to the whole street
 func _wide_build(i: int, T: Dictionary) -> void:
 	var sp := _site_pic(i)
-	tween(0.4, func(k: float): _zoom(sp, 1.0 + sm(k)))
+	# factory yard: the view is already close, so a gentle 1.5x (the factory itself, the last build: only 1.15x)
+	var zm := 2.0
+	if FACTORY_A1:
+		zm = 1.15 if i == TASKS.size() - 1 else 1.5
+	tween(0.4, func(k: float): _zoom(sp, 1.0 + (zm - 1.0) * sm(k)))
 	after(0.4, func():
 		_pop(i)
 		_gold_glow(site_of(i))
 		sfx.emit("bk:%s:%.2f" % [kind_of(T), 2.2 / SPEED]))
 	after(2.4, func():
-		tween(0.55, func(k: float): _zoom(sp, 2.0 - sm(k))))
+		tween(0.55, func(k: float): _zoom(sp, zm - (zm - 1.0) * sm(k))))
 	after(3.0, func():
 		_layout()
 		_task_finished())
@@ -608,6 +633,9 @@ func _zoom(p: Vector2, z: float) -> void:
 	var mid := view.size / 2.0
 	var at := cpos.lerp(mid, clampf((z - 1.0) / 0.6, 0.0, 1.0))
 	c.position = at - p * k
+	# 5 Dec: the picture always covers the whole view (no purple strip at the top / sides)
+	c.position.x = clampf(c.position.x, view.size.x - D.w * k, 0.0)
+	c.position.y = clampf(c.position.y, view.size.y - D.h * k, 0.0)
 
 # a delivery (about 5.5 s, like the approved temple video): zoom into the order board, that place's card gets a tick
 # and DELIVERED; pan to the grey van, it slides off; fade into the place, the van rolls in and the parcels pop;

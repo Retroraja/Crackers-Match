@@ -185,7 +185,7 @@ static func base() -> Array:
 # Only what the list says changes; every existing goal stays as it is.
 #   v potli bag, t pambaram (bring down, goal 3 each). "portal": [[r_out, c_out, r_in, c_in], ...]
 #   "blast": {colour: n} = extra goal "Blast n crackers of that colour" (about 1 level in 5).
-const COLNAME := ["red", "blue", "green", "yellow", "purple", "orange"]
+const COLNAME := ["red", "blue", "green", "yellow", "purple", "teal"]   # 5 Dec: kind 5 is the soft teal canister (was orange)
 static func all() -> Array:
 	var L: Array = base()
 	# Area 1 board shapes (item 10): 13 two islands = U shape (item 11), 17 pillars (2 short columns of no-cells), 22 ring, 27 skyline.
