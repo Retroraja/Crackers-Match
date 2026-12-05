@@ -541,6 +541,390 @@ func ground() -> void:   # soft green lawn over the old sand clearing
 	dm.scale = Vector3(1, 1, 0.55)
 	root.add_child(dm)
 
+# ================================================================ 5 Dec (his list): 10 practical factory builds
+# 1 compound wall, 2 water tank, 3 fire safety point, 4 power supply, 5 raw material stack, 6 drying yard (empty),
+# 7 packing shed (open tin shed, empty), 8 labelling table, 9 trash bins, 10 factory (+ chimney; racks/shelves fill with boxes)
+func mtl(c: String, rough := 0.5, metal := 0.0) -> StandardMaterial3D:
+	return mat(c, rough, metal)
+
+func cone(pos: Vector3, r_top: float, r_bot: float, h: float, m: Material, par: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = r_top
+	c.bottom_radius = r_bot
+	c.height = h
+	mi.mesh = c
+	mi.material_override = m
+	mi.position = pos
+	par.add_child(mi)
+	return mi
+
+func label3(txt: String, pos: Vector3, size: int, col: String, par: Node3D, px := 0.01) -> Label3D:
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = size
+	l.pixel_size = px
+	l.modulate = Color(col)
+	l.outline_size = 0
+	l.position = pos
+	l.double_sided = false
+	l.shaded = false
+	l.no_depth_test = false
+	par.add_child(l)
+	return l
+
+func node_at(pos: Vector3, rot := 0.0, s := 1.0) -> Node3D:
+	var g := Node3D.new()
+	g.position = pos
+	g.rotation_degrees.y = rot
+	g.scale = Vector3.ONE * s
+	root.add_child(g)
+	return g
+
+# 1: low brick compound wall round the yard, plaster cap, pillars, open gateway at the front
+func compound_wall() -> void:
+	var g := node_at(Vector3.ZERO)
+	var runs := [[Vector3(-5.0, 0, -62.0), Vector3(-5.0, 0, -45.8)], [Vector3(5.3, 0, -62.0), Vector3(5.3, 0, -45.8)],
+		[Vector3(-5.0, 0, -45.8), Vector3(-1.4, 0, -45.8)], [Vector3(1.4, 0, -45.8), Vector3(5.3, 0, -45.8)]]
+	for r in runs:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var L := a.distance_to(b)
+		var mid := (a + b) / 2.0
+		var along_x := absf(b.x - a.x) > 0.1
+		var sz := Vector3(L, 0.75, 0.24) if along_x else Vector3(0.24, 0.75, L)
+		kbox(mid + Vector3(0, 0.375, 0), sz, "MI_RedBrick", g, 0.9)
+		var cap := Vector3(L + 0.08, 0.09, 0.34) if along_x else Vector3(0.34, 0.09, L + 0.08)
+		kbox(mid + Vector3(0, 0.79, 0), cap, "MI_Plaster", g, 0.7, "#f4ead8")
+		# pillars every ~2.2 m
+		var n := int(ceil(L / 2.2))
+		for k in n + 1:
+			var p := a.lerp(b, float(k) / n)
+			kbox(p + Vector3(0, 0.5, 0), Vector3(0.38, 1.0, 0.38), "MI_RedBrick", g, 0.9, "#d9d0c6")
+			kbox(p + Vector3(0, 1.04, 0), Vector3(0.46, 0.08, 0.46), "MI_Plaster", g, 0.7, "#f4ead8")
+	# gateway pillars, taller, with a cream cap and a small lamp
+	for x in [-1.4, 1.4]:
+		kbox(Vector3(x, 0.75, -45.8), Vector3(0.5, 1.5, 0.5), "MI_Plaster", g, 0.7, "#efe1c8")
+		kbox(Vector3(x, 1.54, -45.8), Vector3(0.62, 0.1, 0.62), "MI_RockTrim", g, 0.8)
+		cyl(Vector3(x, 1.72, -45.8), 0.13, 0.26, "#ffffff", g).material_override = mtl("#f8f0d0", 0.3)
+	# black iron double gate, half open, gold tips, small name board
+	var iron := mtl("#1e1e22", 0.35, 0.6)
+	for side in [-1.0, 1.0]:
+		var leaf := Node3D.new()
+		leaf.position = Vector3(side * 1.12, 0, -45.8)
+		leaf.rotation_degrees.y = side * 38.0
+		g.add_child(leaf)
+		var lw := 1.1
+		for y in [0.18, 0.75, 1.3]:
+			box(Vector3(-side * lw / 2, y, 0), Vector3(lw, 0.06, 0.05), "#ffffff", leaf).material_override = iron
+		var nb := 9
+		for k in nb:
+			var x: float = -side * (0.04 + k * (lw - 0.08) / (nb - 1))
+			var bh: float = 1.36 + 0.12 * sin(float(k) / (nb - 1) * PI)
+			box(Vector3(x, bh / 2 + 0.06, 0), Vector3(0.035, bh, 0.035), "#ffffff", leaf).material_override = iron
+			cone(Vector3(x, bh + 0.12, 0), 0.0, 0.04, 0.1, gold(), leaf)
+		# ring in the middle panel
+		var rg := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.15
+		tm.outer_radius = 0.19
+		rg.mesh = tm
+		rg.material_override = gold()
+		rg.rotation_degrees.x = 90
+		rg.position = Vector3(-side * lw / 2, 1.03, 0)
+		leaf.add_child(rg)
+	var nbd := box(Vector3(0, 2.05, -45.8), Vector3(2.4, 0.36, 0.06), "#ffffff", g)
+	nbd.material_override = mtl("#1e1e22", 0.35, 0.6)
+	box(Vector3(0, 2.05, -45.76), Vector3(2.28, 0.26, 0.02), "#ffffff", g).material_override = mtl("#c8261c", 0.4)
+	label3("CRACKERS FACTORY", Vector3(0, 2.05, -45.74), 64, "#ffe9a0", g, 0.0042)
+	for x in [-1.25, 1.25]:
+		box(Vector3(x, 1.85, -45.8), Vector3(0.05, 0.5, 0.05), "#ffffff", g).material_override = iron
+
+# 3: fire safety point: red bucket stand with FIRE board, 4 sand buckets, extinguisher, 2 blue water drums, sand heap
+func fire_point() -> void:
+	var g := node_at(Vector3(-3.75, 0, -55.3), 18.0, 1.15)
+	var red := mtl("#d42a1e", 0.35)
+	for x in [-0.75, 0.75]:
+		kbox(Vector3(x, 0.95, 0), Vector3(0.1, 1.9, 0.1), "MI_Trim_Metal", g, 1.0, "#c8261c")
+	kbox(Vector3(0, 1.55, 0), Vector3(1.62, 0.08, 0.08), "MI_Trim_Metal", g, 1.0, "#c8261c")
+	kbox(Vector3(0, 0.55, 0), Vector3(1.62, 0.06, 0.06), "MI_Trim_Metal", g, 1.0, "#c8261c")
+	# FIRE board on top
+	var bd := box(Vector3(0, 2.05, 0), Vector3(1.6, 0.5, 0.05), "#d42a1e", g)
+	bd.material_override = red
+	box(Vector3(0, 2.05, -0.03), Vector3(1.66, 0.56, 0.03), "#ffffff", g)
+	label3("FIRE", Vector3(0, 2.04, 0.03), 96, "#ffffff", g, 0.0062)
+	# 4 conical sand buckets on hooks
+	for k in 4:
+		var x := -0.54 + k * 0.36
+		cyl(Vector3(x, 1.47, 0.05), 0.012, 0.12, "#333333", g)
+		cone(Vector3(x, 1.22, 0.08), 0.15, 0.05, 0.38, red, g)
+		cyl(Vector3(x, 1.4, 0.08), 0.135, 0.02, "#e8d2a0", g)
+	# extinguisher on the right post
+	var ex := cyl(Vector3(0.86, 0.42, 0.12), 0.1, 0.62, "#ffffff", g)
+	ex.material_override = mtl("#e0281c", 0.25)
+	cyl(Vector3(0.86, 0.79, 0.12), 0.04, 0.12, "#222222", g)
+	cyl(Vector3(0.86, 0.3, 0.226), 0.101, 0.16, "#ffffff", g).material_override = mtl("#f2f2f2", 0.5)
+	# blue water drums with ribs
+	for d in [Vector3(1.45, 0, 0.35), Vector3(1.2, 0, 0.95)]:
+		var dr := cyl(d + Vector3(0, 0.45, 0), 0.3, 0.9, "#ffffff", g)
+		dr.material_override = mtl("#2a6fd0", 0.35)
+		for y in [0.2, 0.45, 0.7]:
+			cyl(d + Vector3(0, y, 0), 0.315, 0.04, "#ffffff", g).material_override = mtl("#1f57a8", 0.4)
+		cyl(d + Vector3(0, 0.91, 0), 0.26, 0.03, "#ffffff", g).material_override = mtl("#16457f", 0.5)
+	# sand heap with a red shovel
+	var sh := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.55
+	sp.height = 0.6
+	sh.mesh = sp
+	sh.material_override = mtl("#e2c28a", 1.0)
+	sh.position = Vector3(-1.35, 0.05, 0.5)
+	g.add_child(sh)
+	var hd := kbox(Vector3(-1.2, 0.45, 0.55), Vector3(0.05, 0.9, 0.05), "MI_WoodTrim", g, 1.0, "#8a5a30")
+	hd.rotation_degrees.z = -28
+	box(Vector3(-1.05, 0.12, 0.55), Vector3(0.22, 0.03, 0.26), "#c8261c", g).rotation_degrees.z = -28
+
+# 4: power supply: 2 concrete poles with cross arms, white insulators, sagging wires, a meter board and yard lights
+func _wire(a: Vector3, b: Vector3, sag: float, par: Node3D) -> void:
+	var n := 14
+	var m := mtl("#1c1c1c", 0.6)
+	for k in n:
+		var t0 := float(k) / n
+		var t1 := float(k + 1) / n
+		var p0 := a.lerp(b, t0) - Vector3(0, sag * 4.0 * t0 * (1.0 - t0), 0)
+		var p1 := a.lerp(b, t1) - Vector3(0, sag * 4.0 * t1 * (1.0 - t1), 0)
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.018
+		c.bottom_radius = 0.018
+		c.height = p0.distance_to(p1) + 0.01
+		mi.mesh = c
+		mi.material_override = m
+		par.add_child(mi)
+		mi.look_at_from_position((p0 + p1) / 2.0, p1, Vector3.UP if absf((p1 - p0).normalized().y) < 0.99 else Vector3.RIGHT)
+		mi.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+
+func _pole(p: Vector3, par: Node3D, light := true, meter := false) -> Array:
+	var conc := "#c9c4ba"
+	kbox(p + Vector3(0, 3.6, 0), Vector3(0.24, 7.2, 0.24), "MI_Plaster", par, 0.9, conc)
+	kbox(p + Vector3(0, 0.15, 0), Vector3(0.42, 0.3, 0.42), "MI_RockTrim", par, 0.8)
+	var tops: Array = []
+	for row in [6.8, 6.1]:
+		kbox(p + Vector3(0, row, 0), Vector3(1.7, 0.1, 0.1), "MI_Trim_Metal", par, 1.0, "#5c6268")
+		for x in [-0.75, 0.0, 0.75]:
+			if row < 6.5 and x == 0.0:
+				continue
+			var ins := cone(p + Vector3(x, row + 0.14, 0), 0.04, 0.07, 0.18, mtl("#f4f4f0", 0.2), par)
+			tops.append(ins.position + Vector3(0, 0.1, 0))
+	if light:
+		# a street light arm pointing into the yard
+		kbox(p + Vector3(-0.45, 5.3, 0.05), Vector3(0.9, 0.06, 0.06), "MI_Trim_Metal", par, 1.0, "#5c6268")
+		box(p + Vector3(-0.95, 5.24, 0.05), Vector3(0.44, 0.1, 0.2), "#3c4248", par)
+		var em := StandardMaterial3D.new()
+		em.albedo_color = Color("#fffbe8")
+		em.emission_enabled = true
+		em.emission = Color("#fff4d0")
+		em.emission_energy_multiplier = 1.5
+		box(p + Vector3(-0.95, 5.18, 0.05), Vector3(0.38, 0.03, 0.16), "#ffffff", par).material_override = em
+	if meter:
+		box(p + Vector3(0, 1.7, 0.2), Vector3(0.6, 0.75, 0.14), "#7d858c", par)
+		box(p + Vector3(0, 1.72, 0.28), Vector3(0.48, 0.6, 0.02), "#e9ecef", par)
+		cyl(p + Vector3(-0.1, 1.85, 0.3), 0.08, 0.02, "#202020", par).rotation_degrees.x = 90
+		box(p + Vector3(0.12, 1.62, 0.3), Vector3(0.14, 0.2, 0.02), "#c8261c", par)
+		kbox(p + Vector3(0, 3.9, 0.14), Vector3(0.05, 4.2, 0.05), "MI_Trim_Metal", par, 1.0, "#3a3a3a")
+	return tops
+
+func power() -> void:
+	var g := node_at(Vector3.ZERO)
+	var A := Vector3(4.55, 0, -61.0)
+	var B := Vector3(4.35, 0, -49.6)
+	var ta := _pole(A, g, true)
+	var tb := _pole(B, g, true, true)
+	for k in mini(ta.size(), tb.size()):
+		_wire(ta[k], tb[k], 0.45, g)
+	# the line comes in from the right, behind the trees
+	for k in 3:
+		_wire(ta[k], ta[k] + Vector3(6.0, 0.4, -5.0), 0.3, g)
+	# 2 yard lamp posts at the gateway
+	for x in [-2.2, 2.2]:
+		var pp := Vector3(x, 0, -46.6)
+		kbox(pp + Vector3(0, 1.4, 0), Vector3(0.1, 2.8, 0.1), "MI_Trim_Metal", g, 1.0, "#3c4248")
+		kbox(pp + Vector3(0, 0.08, 0), Vector3(0.3, 0.16, 0.3), "MI_RockTrim", g, 0.8)
+		cyl(pp + Vector3(0, 2.92, 0), 0.2, 0.08, "#2c3238", g)
+		var gl := cyl(pp + Vector3(0, 2.8, 0), 0.13, 0.22, "#ffffff", g)
+		var em := StandardMaterial3D.new()
+		em.albedo_color = Color("#fff6dc")
+		em.emission_enabled = true
+		em.emission = Color("#ffe9b0")
+		em.emission_energy_multiplier = 1.2
+		gl.material_override = em
+
+# 5: raw material stack: paper rolls on a pallet (pyramid) + cardboard bundles strapped on a pallet + jute sacks
+func _pallet(pos: Vector3, w: float, d: float, par: Node3D) -> void:
+	for k in 5:
+		kbox(pos + Vector3(-w / 2 + 0.08 + k * (w - 0.16) / 4.0, 0.16, 0), Vector3(0.14, 0.04, d), "MI_WoodTrim", par, 1.0, "#c8955a")
+	for z in [-d / 2 + 0.08, 0.0, d / 2 - 0.08]:
+		kbox(pos + Vector3(0, 0.07, z), Vector3(w, 0.12, 0.12), "MI_WoodTrim", par, 1.0, "#9a6a3c")
+
+func raw_stack() -> void:
+	var g := node_at(Vector3(-3.1, 0, -50.4), 20.0, 1.1)
+	_pallet(Vector3(-0.55, 0, 0), 1.5, 1.2, g)
+	var RC := ["#e0302a", "#ffcc2a", "#2a8a4a", "#f2ead8", "#2a6ad0", "#e8508a"]
+	var core := mtl("#8a5a30", 0.8)
+	var rows := [[3, 0.0], [2, 1.0], [1, 2.0]]
+	for r in rows:
+		var n: int = r[0]
+		for k in n:
+			var x := -0.55 + (k - (n - 1) / 2.0) * 0.46
+			var y := 0.18 + 0.22 + float(r[1]) * 0.4
+			var rl := cyl(Vector3(x, y, 0), 0.22, 1.1, "#ffffff", g)
+			rl.material_override = mtl(RC[(k + int(r[1]) * 3) % RC.size()], 0.6)
+			rl.rotation_degrees.x = 90
+			for s in [-1.0, 1.0]:
+				var c := cyl(Vector3(x, y, s * 0.556), 0.07, 0.01, "#ffffff", g)
+				c.material_override = core
+				c.rotation_degrees.x = 90
+	# cardboard bundles, tied with white straps
+	_pallet(Vector3(1.05, 0, 0.1), 1.2, 1.0, g)
+	for k in 9:
+		var y := 0.22 + k * 0.075
+		var b := box(Vector3(1.05 + ((k * 7) % 3 - 1) * 0.02, y, 0.1), Vector3(1.02, 0.065, 0.84), "#c89a62", g)
+		b.material_override = mtl("#c89a62" if k % 2 == 0 else "#b8874e", 0.9)
+		b.rotation_degrees.y = ((k * 5) % 5 - 2) * 1.2
+	for x in [0.78, 1.32]:
+		box(Vector3(x, 0.52, 0.1), Vector3(0.05, 0.7, 0.88), "#f6f6f2", g)
+		box(Vector3(x, 0.89, 0.1), Vector3(0.05, 0.02, 0.88), "#f6f6f2", g)
+	for p in [Vector3(-1.55, 0, 0.75), Vector3(-1.15, 0, 0.95)]:
+		P("Bag", p, p.x * 60.0, 1.7, {}, g)
+
+# 6: drying yard: wooden racks with empty woven trays (boxes come when the factory opens)
+func drying_racks(full: bool) -> void:
+	for side in [-1, 1]:
+		var g := node_at(Vector3(side * 1.05, 0, -48.8), side * -4.0)
+		if not full:
+			kbox(Vector3(0, 0.3, 0), Vector3(1.9, 0.08, 1.2), "MI_WoodTrim", g, 0.8, "#b07a46")
+			for lx in [-0.85, 0.85]:
+				for lz in [-0.5, 0.5]:
+					kbox(Vector3(lx, 0.14, lz), Vector3(0.1, 0.28, 0.1), "MI_WoodTrim", g, 0.8, "#7a5230")
+			for k in 2:
+				kbox(Vector3(-0.45 + k * 0.9, 0.37, 0), Vector3(0.8, 0.05, 1.05), "MI_WoodTrim", g, 2.4, "#d8b878")
+				for e in [-0.4, 0.4]:
+					kbox(Vector3(-0.45 + k * 0.9 + e, 0.41, 0), Vector3(0.04, 0.05, 1.05), "MI_WoodTrim", g, 1.0, "#9a7040")
+			continue
+		var k2 := 0
+		for row in 2:
+			for col in 3:
+				cracker_box(Vector3(-0.6 + col * 0.6, 0.6, -0.27 + row * 0.55), k2 + (2 if side > 0 else 0), g, 0.85, (k2 * 13) % 9 - 4.0)
+				k2 += 1
+		cracker_box(Vector3(-0.3, 0.95, 0.0), 1 if side < 0 else 4, g, 0.85, 6)
+
+# 7: packing shed: open shed on steel posts, sloping corrugated tin roof, low brick back wall, empty shelves + table
+const SHED := Vector3(3.6, 0, -55.6)
+func packing_shed2() -> void:
+	var g := node_at(SHED, -12.0, 1.0)
+	var W := 2.9
+	var D := 2.0
+	for x in [-W / 2, W / 2]:
+		for z in [-D / 2, D / 2]:
+			var h := 2.3 if z > 0 else 2.75
+			kbox(Vector3(x, h / 2, z), Vector3(0.1, h, 0.1), "MI_Trim_Metal", g, 1.0, "#7a8088")
+	kbox(Vector3(0, 0.5, -D / 2), Vector3(W, 1.0, 0.18), "MI_RedBrick", g, 0.9)
+	kbox(Vector3(0, 1.04, -D / 2), Vector3(W + 0.06, 0.08, 0.26), "MI_Plaster", g, 0.7, "#f4ead8")
+	kbox(Vector3(0, 0.04, 0), Vector3(W + 0.2, 0.08, D + 0.2), "MI_Plaster", g, 1.2, "#bdb6aa")
+	# corrugated tin roof, sloping to the front
+	var rf := Node3D.new()
+	rf.position = Vector3(0, 2.56, 0)
+	rf.rotation_degrees.x = 12.5
+	g.add_child(rf)
+	var tin := mtl("#b9c4cc", 0.35, 0.55)
+	var sheet := box(Vector3(0, 0, 0), Vector3(W + 0.5, 0.03, D + 0.5), "#ffffff", rf)
+	sheet.material_override = tin
+	var nr := 22
+	for k in nr:
+		var rb := cyl(Vector3(-(W + 0.5) / 2 + 0.07 + k * (W + 0.36) / (nr - 1), 0.025, 0), 0.03, D + 0.5, "#ffffff", rf)
+		rb.material_override = mtl("#dfe7ec", 0.3, 0.5) if k % 2 == 0 else tin
+		rb.rotation_degrees.x = 90
+	box(Vector3(0, -0.04, (D + 0.5) / 2), Vector3(W + 0.5, 0.07, 0.04), "#6d7882", rf)
+	# 2 empty shelves against the back wall
+	for x in [-0.7, 0.7]:
+		var sg := Node3D.new()
+		sg.position = Vector3(x, 0, -D / 2 + 0.3)
+		g.add_child(sg)
+		for y in [0.45, 0.95, 1.45]:
+			kbox(Vector3(0, y, 0), Vector3(1.2, 0.05, 0.4), "MI_WoodTrim", sg, 0.8, "#a8743e")
+		for sx in [-0.58, 0.58]:
+			kbox(Vector3(sx, 0.8, 0), Vector3(0.06, 1.6, 0.4), "MI_WoodTrim", sg, 0.8, "#7a5230")
+	# packing table in front
+	P("Table_Large", Vector3(0, 0.08, 0.45), 0, 0.8, {}, g)
+	var tape := cyl(Vector3(0.45, 0.89, 0.45), 0.08, 0.06, "#ffffff", g)
+	tape.material_override = mtl("#c89a50", 0.4)
+
+func shed_boxes() -> void:
+	var g := node_at(SHED, -12.0, 1.0)
+	for x in [-0.7, 0.7]:
+		for y in [0.45, 0.95, 1.45]:
+			for k in 2:
+				cracker_box(Vector3(x - 0.28 + k * 0.56, y + 0.19, -1.0 + 0.3), k + int(y * 3) + (1 if x > 0 else 0), g, 0.82)
+	for k in 3:
+		cracker_box(Vector3(-0.55 + k * 0.55, 0.98, 0.45), k + 2, g, 0.8, (k - 1) * 8.0)
+
+# 8: labelling table under a blue tarpaulin: stacks of colour label sheets, glue pots, brushes, stools
+const LABT := Vector3(2.75, 0, -51.4)
+func label_table() -> void:
+	var g := node_at(LABT, -26.0, 1.0)
+	# bamboo poles + blue tarp
+	for x in [-1.05, 1.05]:
+		for z in [-0.75, 0.75]:
+			kbox(Vector3(x, 1.1, z), Vector3(0.07, 2.2, 0.07), "MI_WoodTrim", g, 1.0, "#c8a060")
+	var tp := box(Vector3(0, 2.2, 0), Vector3(2.35, 0.03, 1.75), "#ffffff", g)
+	tp.material_override = mtl("#2f6fd6", 0.55)
+	tp.rotation_degrees.x = 6.0
+	for s in [-1.0, 1.0]:
+		var fl := box(Vector3(0, 2.1, s * 0.88), Vector3(2.35, 0.2, 0.02), "#ffffff", g)
+		fl.material_override = mtl("#2a62bf", 0.55)
+	P("Workbench", Vector3(0, 0, 0), 0, 0.95, {}, g)
+	# label sheet stacks in cracker colours
+	var cols := ["#e0302a", "#ffcc2a", "#2a8a4a", "#2a6ad0", "#e8508a", "#ff8a1a"]
+	var top := 0.92
+	for k in 6:
+		var x := -0.62 + (k % 3) * 0.42
+		var z := -0.12 + (k / 3) * 0.3
+		var h := 0.05 + (k % 3) * 0.04
+		box(Vector3(x, top + h / 2, z), Vector3(0.34, h, 0.24), cols[k], g).rotation_degrees.y = (k * 17) % 11 - 5.0
+	# one sheet laid out + white stack
+	box(Vector3(0.62, top + 0.01, 0.1), Vector3(0.36, 0.01, 0.26), "#fff4d8", g)
+	box(Vector3(0.62, top + 0.06, -0.2), Vector3(0.3, 0.1, 0.22), "#ffffff", g)
+	# glue pots with brushes
+	for x in [0.3, 0.85]:
+		cyl(Vector3(x, top + 0.08, 0.24), 0.07, 0.16, "#ffffff", g).material_override = mtl("#e8e2d0", 0.3)
+		var br := box(Vector3(x + 0.02, top + 0.2, 0.24), Vector3(0.02, 0.22, 0.02), "#8a5a30", g)
+		br.rotation_degrees.z = -15
+	for x in [-0.6, 0.6]:
+		P("Stool", Vector3(x, 0, 0.75), x * 40.0, 0.9, {}, g)
+
+# 9: trash bins: 3 big drums (green, blue, red) with lids, front right
+func trash_bins() -> void:
+	var g := node_at(Vector3(3.05, 0, -47.7), -16.0, 1.2)
+	var cs := [["#2f9a4a", "#237a39"], ["#2a6fd0", "#1f57a8"], ["#d63a2a", "#a82a1f"]]
+	for k in 3:
+		var p := Vector3(-0.72 + k * 0.62, 0, (k % 2) * 0.12)
+		var dr := cone(p + Vector3(0, 0.42, 0), 0.27, 0.23, 0.84, mtl(cs[k][0], 0.35), g)
+		for y in [0.16, 0.7]:
+			cyl(p + Vector3(0, y, 0), 0.265 if y > 0.5 else 0.245, 0.05, "#ffffff", g).material_override = mtl(cs[k][1], 0.4)
+		cone(p + Vector3(0, 0.88, 0), 0.22, 0.3, 0.08, mtl(cs[k][1], 0.35), g)
+		cyl(p + Vector3(0, 0.95, 0), 0.05, 0.06, "#ffffff", g).material_override = mtl(cs[k][1], 0.35)
+		box(p + Vector3(0, 0.45, 0.245), Vector3(0.2, 0.12, 0.02), "#f6f6f2", g)
+
+# 10: the factory gets a tall brick chimney
+func chimney() -> void:
+	var g := node_at(Vector3(3.0, 0, -60.4))
+	kbox(Vector3(0, 0.4, 0), Vector3(1.3, 0.8, 1.3), "MI_RockTrim", g, 0.8)
+	for k in 5:
+		var w := 0.95 - k * 0.06
+		kbox(Vector3(0, 0.8 + k * 2.0 + 1.0, 0), Vector3(w, 2.0, w), "MI_RedBrick", g, 0.9)
+		kbox(Vector3(0, 0.8 + k * 2.0 + 2.0, 0), Vector3(w + 0.1, 0.12, w + 0.1), "MI_Plaster", g, 0.7, "#f4ead8")
+	kbox(Vector3(0, 11.0, 0), Vector3(0.8, 0.3, 0.8), "MI_Trim_Metal", g, 1.0, "#2e2e2e")
+
 func build(stage: int) -> void:
 	if root:
 		root.queue_free()
@@ -554,10 +938,14 @@ func build(stage: int) -> void:
 	ground()
 	if stage < 10:
 		plot_sign()
-	# 5 Dec: arch dropped (his call) - build 1 = water tank; + watchman's cabin
-	var B := [tank, godown, drying_yard, packing_shed, tea_stall, temple, cabin, loading, lights]
+	# 5 Dec (his final list): only practical factory builds, the factory last; no cracker boxes before the factory
+	var B := [compound_wall, tank, fire_point, power, raw_stack, drying_racks.bind(false), packing_shed2, label_table, trash_bins]
 	for i in mini(stage, B.size()):
 		B[i].call()
+	if stage >= 10:
+		chimney()
+		drying_racks(true)
+		shed_boxes()
 	decor()
 
 func _ready() -> void:
