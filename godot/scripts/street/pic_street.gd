@@ -239,7 +239,7 @@ func story_clear() -> void:
 var _dusk_r: TextureRect
 func dusk(d: float) -> void:
 	var dp := "res://street/pics/a%d_dusk.webp" % area
-	if _wide():
+	if _wide() and area == 1:
 		dp = "res://street/pics/a1f_dusk.webp" if FACTORY_A1 else "res://street/pics/a1w_dusk.webp"
 	if not ResourceLoader.exists(dp):
 		var tw := view.create_tween()
@@ -599,7 +599,8 @@ func _img(path: String) -> TextureRect:
 	return t
 
 func _wide() -> bool:
-	return area == 1 and (WIDE_A1 or FACTORY_A1) and pics.size() == 1
+	# 5 Dec: Area 2 is one picture too (all 12 builds, zoom in per build, no sliding)
+	return pics.size() == 1 and (area == 2 or (area == 1 and (WIDE_A1 or FACTORY_A1)))
 
 func _site_pic(i: int) -> Vector2:
 	for S in D.pics[0].st:
@@ -613,7 +614,9 @@ func _wide_build(i: int, T: Dictionary) -> void:
 	var sp := _site_pic(i)
 	# factory yard: the view is already close, so a gentle 1.5x (the factory itself, the last build: only 1.15x)
 	var zm := 2.0
-	if FACTORY_A1:
+	if area == 2:
+		zm = 1.15 if i == TASKS.size() - 1 else 1.55
+	elif FACTORY_A1:
 		zm = 1.15 if i == TASKS.size() - 1 else 1.5
 	tween(0.4, func(k: float): _zoom(sp, 1.0 + (zm - 1.0) * sm(k)))
 	after(0.4, func():

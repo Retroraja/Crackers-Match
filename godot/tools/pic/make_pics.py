@@ -22,7 +22,8 @@ SKYDAY = Image.fromarray((np.repeat((_top + (_bot - _top) * _g)[:, None, :], 4, 
 
 AREAS = {
     1: {"n": 10, "pics": [("a1p0", [0, 1, 2]), ("a1p1", [3, 4, 5, 6]), ("a1p2", [7, 8, 9])], "sky": True},
-    2: {"n": 12, "pics": [("a2p0", [0, 1, 2, 3, 4, 5]), ("a2p1", [6, 7, 8, 9, 10, 11])], "sky": False},
+    # 5 Dec: Area 2 is ONE picture (the street view holds all 12 builds; the game zooms in per build, no sliding)
+    2: {"n": 12, "pics": [("a2p0", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])], "sky": False},
     # Area 3 (21 Nov): the back store room, one picture holds all 9 builds (tools/pic/a3_pic.gd)
     3: {"n": 9, "pics": [("a3p0", [0, 1, 2, 3, 4, 5, 6, 7, 8])], "sky": False},
     # Area 4 (25 Nov): GHILLI Delivery Hub, one home picture holds all 9 builds (tools/pic/a4_render.sh -> a4_pics.py)
