@@ -1,6 +1,6 @@
 # Area 1 new builds - 5 Dec (his final list, not a release build)
 Only practical factory builds, the factory LAST, no cracker boxes before the factory. Store Room, Cabin, Tea Stall, Temple,
-Cart and Diwali Lamps are out. Builds: 1 Compound Wall, 2 Water Tank, 3 Fire Safety Point (FIRE board, sand buckets,
+Cart and Diwali Lamps are out. Builds: 1 Compound Wall + iron gate, 2 Water Tank, 3 Fire Safety Point (FIRE board, sand buckets,
 extinguisher, water drums, sand heap), 4 Power Supply (2 concrete poles, insulators, wires, meter board, yard lights),
 5 Raw Material Stack (colour paper rolls + strapped cardboard on pallets), 6 Drying Yard (empty trays), 7 Packing Shed
 (open tin-roof shed, empty shelves), 8 Labelling Table (blue tarp, colour label sheets, glue pots), 9 Trash Bins,

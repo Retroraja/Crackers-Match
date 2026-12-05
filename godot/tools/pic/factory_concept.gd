@@ -607,6 +607,38 @@ func compound_wall() -> void:
 		kbox(Vector3(x, 0.75, -45.8), Vector3(0.5, 1.5, 0.5), "MI_Plaster", g, 0.7, "#efe1c8")
 		kbox(Vector3(x, 1.54, -45.8), Vector3(0.62, 0.1, 0.62), "MI_RockTrim", g, 0.8)
 		cyl(Vector3(x, 1.72, -45.8), 0.13, 0.26, "#ffffff", g).material_override = mtl("#f8f0d0", 0.3)
+	# black iron double gate, half open, gold tips, small name board
+	var iron := mtl("#1e1e22", 0.35, 0.6)
+	for side in [-1.0, 1.0]:
+		var leaf := Node3D.new()
+		leaf.position = Vector3(side * 1.12, 0, -45.8)
+		leaf.rotation_degrees.y = side * 38.0
+		g.add_child(leaf)
+		var lw := 1.1
+		for y in [0.18, 0.75, 1.3]:
+			box(Vector3(-side * lw / 2, y, 0), Vector3(lw, 0.06, 0.05), "#ffffff", leaf).material_override = iron
+		var nb := 9
+		for k in nb:
+			var x: float = -side * (0.04 + k * (lw - 0.08) / (nb - 1))
+			var bh: float = 1.36 + 0.12 * sin(float(k) / (nb - 1) * PI)
+			box(Vector3(x, bh / 2 + 0.06, 0), Vector3(0.035, bh, 0.035), "#ffffff", leaf).material_override = iron
+			cone(Vector3(x, bh + 0.12, 0), 0.0, 0.04, 0.1, gold(), leaf)
+		# ring in the middle panel
+		var rg := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.15
+		tm.outer_radius = 0.19
+		rg.mesh = tm
+		rg.material_override = gold()
+		rg.rotation_degrees.x = 90
+		rg.position = Vector3(-side * lw / 2, 1.03, 0)
+		leaf.add_child(rg)
+	var nbd := box(Vector3(0, 2.05, -45.8), Vector3(2.4, 0.36, 0.06), "#ffffff", g)
+	nbd.material_override = mtl("#1e1e22", 0.35, 0.6)
+	box(Vector3(0, 2.05, -45.76), Vector3(2.28, 0.26, 0.02), "#ffffff", g).material_override = mtl("#c8261c", 0.4)
+	label3("CRACKERS FACTORY", Vector3(0, 2.05, -45.74), 64, "#ffe9a0", g, 0.0042)
+	for x in [-1.25, 1.25]:
+		box(Vector3(x, 1.85, -45.8), Vector3(0.05, 0.5, 0.05), "#ffffff", g).material_override = iron
 
 # 3: fire safety point: red bucket stand with FIRE board, 4 sand buckets, extinguisher, 2 blue water drums, sand heap
 func fire_point() -> void:
