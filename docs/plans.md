@@ -1,3 +1,8 @@
+# Area 2 polish - 5 Dec (his "add all")
+Bright day sky (art/a2/sky/sky_day.jpg, same clouds, matches Area 1), old boxes are brown cartons with tape, street life
+(2 parked scooters at the bottom, kolam at the shop door, tea glass on the step), street picture camera closer and lower
+(a2p0 --p=0.2,3.0,10.8 --l=0,3.0,0). Builds unchanged. Preview video: tools/pic/a2_builds_video.py.
+
 # Area 1 new builds - 5 Dec (his final list, not a release build)
 Only practical factory builds, the factory LAST, no cracker boxes before the factory. Store Room, Cabin, Tea Stall, Temple,
 Cart and Diwali Lamps are out. Builds: 1 Compound Wall + iron gate, 2 Water Tank, 3 Fire Safety Point (FIRE board, sand buckets,

@@ -54,7 +54,8 @@ func light() -> void:
 	var sky := Sky.new()
 	var pm := PanoramaSkyMaterial.new()
 	# a plain sky picture (18 Nov): the photo sky turned into a normal jpg, no HDR work on phones
-	pm.panorama = load("res://art/a2/sky/sky_ldr.jpg")
+	# 5 Dec: brighter day sky (same clouds) to match Area 1
+	pm.panorama = load("res://art/a2/sky/sky_day.jpg")
 	pm.energy_multiplier = 1.0
 	sky.sky_material = pm
 	var env: Environment = st.env
@@ -168,7 +169,8 @@ func parts() -> void:
 	O.bulb_m = glow_mats(O.bulb)
 	O.junk = []
 	for p in [[-2.6, 0.18, 1.1, 0.3], [-1.7, 0.18, 1.3, 1.1], [2.3, 0.18, 1.2, 0.6], [-1.0, 0.19, -1.8, 0.2], [1.5, 0.19, -2.4, 1.4], [0.5, 0.19, -1.2, 2.2]]:
-		O.junk.append(put("res://art/shop/cardboardBoxClosed.glb", Vector3(p[0], p[1], p[2]), 3.2, p[3]))
+		O.junk.append(_carton(put("res://art/shop/cardboardBoxClosed.glb", Vector3(p[0], p[1], p[2]), 3.2, p[3])))
+	_street_life()
 	O.old_step = put("gen/oldstep", Vector3.ZERO)
 	O.new_step = hide_put("gen/newstep", Vector3.ZERO)
 	O.tiles = []
@@ -204,6 +206,73 @@ func parts() -> void:
 	lt.position = Vector3(0, 2.8, -2.4)
 	add_child(lt)
 	O.light = lt
+
+# 5 Dec polish: the old boxes are dusty brown cartons with brown tape (not plain white)
+func _carton(o: Node3D) -> Node3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("#b8854e")
+	m.roughness = 0.9
+	for c in o.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, m)
+	var ab := AABB()
+	for c in o.find_children("*", "MeshInstance3D", true, false):
+		ab = (c as MeshInstance3D).get_aabb() if ab.size == Vector3.ZERO else ab.merge((c as MeshInstance3D).get_aabb())
+	var tape := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(ab.size.x * 0.18, 0.004, ab.size.z * 1.02)
+	tape.mesh = bm
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color("#8a5a2c")
+	tm.roughness = 0.4
+	tape.material_override = tm
+	tape.position = Vector3(ab.get_center().x, ab.end.y + 0.002, ab.get_center().z)
+	o.get_child(0).add_child(tape) if o.get_child_count() > 0 and o.get_child(0) is Node3D else o.add_child(tape)
+	return o
+
+# 5 Dec polish: street life near the camera (decoration only): two parked scooters, a kolam at the
+# shop door, a tea glass on the step
+func _street_life() -> void:
+	put("gen/bike", Vector3(-1.3, 0.0, 7.0), 1.0, 0.9)
+	put("gen/bike", Vector3(1.55, 0.0, 7.3), 1.0, 2.3)
+	var k := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.7, 1.7)
+	k.mesh = q
+	var km := StandardMaterial3D.new()
+	km.albedo_texture = load("res://art/a2/gen/kolam.png")
+	km.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	km.alpha_scissor_threshold = 0.4
+	km.roughness = 0.95
+	k.material_override = km
+	k.position = Vector3(0.0, 0.195, 2.35)
+	add_child(k)
+	# tea glass (steel tumbler + glass with tea) on the step
+	var g := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.045
+	cm.bottom_radius = 0.035
+	cm.height = 0.12
+	g.mesh = cm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color("#c98a3e")
+	gm.roughness = 0.2
+	gm.metallic = 0.1
+	g.material_override = gm
+	g.position = Vector3(1.05, 0.42, 1.0)
+	add_child(g)
+	var foam := MeshInstance3D.new()
+	var fm := CylinderMesh.new()
+	fm.top_radius = 0.046
+	fm.bottom_radius = 0.046
+	fm.height = 0.02
+	foam.mesh = fm
+	var fmm := StandardMaterial3D.new()
+	fmm.albedo_color = Color("#f1dcb4")
+	foam.material_override = fmm
+	foam.position = Vector3(1.05, 0.485, 1.0)
+	add_child(foam)
 
 func glow(ms: Array, e: float) -> void:
 	for m in ms:
