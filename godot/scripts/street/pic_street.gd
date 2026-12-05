@@ -18,10 +18,11 @@ const WIDE_A1 := true
 # 5 Dec (his pick): Area 1 = the cracker FACTORY YARD (a1f.json): close camera, everything built round the factory,
 # the factory is the last build. false = the wide street (a1w.json) above.
 const FACTORY_A1 := true
-const A1F_NAMES := ["Build the Water Tank", "Build the Store Room", "Make the Drying Yard", "Build the Packing Shed",
-	"Open the Tea Stall", "Build the Temple", "Build the Watchman's Cabin", "Load the Cart", "Light the Diwali Lamps",
-	"Build the Crackers Factory"]
-const A1F_KIND := ["house", "house", "stall", "house", "stall", "house", "house", "stall", "lamp", "house"]
+# 5 Dec (his final list): only practical factory builds, the factory last, no cracker boxes before the factory
+const A1F_NAMES := ["Build the Compound Wall", "Build the Water Tank", "Set Up the Fire Safety Point", "Bring the Power Supply",
+	"Stack the Raw Materials", "Make the Drying Yard", "Build the Packing Shed", "Set Up the Labelling Table",
+	"Put Out the Trash Bins", "Build the Crackers Factory"]
+const A1F_KIND := ["house", "house", "stall", "lamp", "stall", "stall", "house", "stall", "stall", "house"]
 
 func _a1_tasks(L0: Dictionary) -> Array:
 	var T: Array = L0.tasks.duplicate(true)
