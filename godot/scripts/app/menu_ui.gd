@@ -105,8 +105,11 @@ func build(a, parent: Control) -> void:
 	_select("home")
 
 func fit_bottom(off: float) -> void:
+	# 5 Dec: tall phones - the whole bar sits at the real screen bottom (no blue strip under it)
+	if nav:
+		nav.position.y = BAR_Y + off
 	if nav_fill:
-		nav_fill.size.y = off + 4.0
+		nav_fill.size.y = 6.0
 
 func _select(k: String) -> void:
 	cur = k

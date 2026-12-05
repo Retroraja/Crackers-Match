@@ -43,7 +43,7 @@ static func base() -> Array:
 		 "rows": ["........", "........", "..1..1..", "........", "wwwwwwww", "cccccccc", "wwwwwwww", "cccccccc", "cccccccc"]},
 		{"name": "Diamond", "moves": 15, "colors": C4, "luck": 0.42,
 		 "rows": ["###..###", "##....##", "#......#", "...pp...", "..pppp..", "..pppp..", "#ppppp.#", "##pppp##", "###..###"]},
-		{"name": "Bottle Shop", "moves": 26, "colors": C4, "luck": 0.34, "ltype": "h", "intro": ["cab_bottles"],
+		{"name": "Bottle Shop", "moves": 21, "colors": C4, "luck": 0.34, "ltype": "h", "intro": ["cab_bottles"],
 		 "rows": ["##.....##", "##.....##", "##.....##", "Bk.....Bk", "kkxXxXxkk", "BkXxXxXBk", "kkgggggkk", "Bkg...gBk", "kkgggggkk"]},
 		{"name": "Twin Towers", "moves": 18, "colors": C4, "luck": 0.4,
 		 "rows": ["........", "........", "cc....cc", "cc....cc", "xx....xx", "xx....xx", "XX.11.XX", "XXggggXX", "XXggggXX"]},

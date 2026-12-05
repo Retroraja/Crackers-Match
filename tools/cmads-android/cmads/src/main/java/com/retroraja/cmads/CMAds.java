@@ -1,6 +1,10 @@
 package com.retroraja.cmads;
 
 import android.app.Activity;
+import android.content.Context;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.view.View;
@@ -100,5 +104,74 @@ public class CMAds extends GodotPlugin {
             if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
                 a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
         });
+    }
+
+    // 5 Dec: crisp phone haptics (like Dream Mania) instead of plain buzzes.
+    // kind: swap (soft rising slide, then a tick when the crackers settle), match, land, special, big, ui
+    private Vibrator vib;
+    private Vibrator vibrator(Activity a) {
+        if (vib != null) return vib;
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = (VibratorManager) a.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                vib = vm != null ? vm.getDefaultVibrator() : null;
+            } else {
+                vib = (Vibrator) a.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+        } catch (Exception e) { vib = null; }
+        return vib;
+    }
+
+    @UsedByGodot public boolean hasHaptics() { return true; }
+
+    @UsedByGodot public void haptic(String kind) {
+        final Activity a = getActivity();
+        if (a == null) return;
+        Vibrator v = vibrator(a);
+        if (v == null || !v.hasVibrator()) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_CLICK, VibrationEffect.Composition.PRIMITIVE_QUICK_RISE)) {
+                VibrationEffect.Composition c = VibrationEffect.startComposition();
+                switch (kind) {
+                    case "swap":
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.18f);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f, 70);
+                        break;
+                    case "match": c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.45f); break;
+                    case "land": c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.35f); break;
+                    case "special": c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f); break;
+                    case "big":
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 40);
+                        break;
+                    default: c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f); break;
+                }
+                v.vibrate(c.compose());
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 29 && !kind.equals("swap")) {
+                int fx;
+                switch (kind) {
+                    case "land": case "ui": fx = VibrationEffect.EFFECT_TICK; break;
+                    case "big": fx = VibrationEffect.EFFECT_HEAVY_CLICK; break;
+                    default: fx = VibrationEffect.EFFECT_CLICK; break;
+                }
+                v.vibrate(VibrationEffect.createPredefined(fx));
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (kind.equals("swap")) {
+                    // soft ramp ~100 ms (old phones)
+                    v.vibrate(VibrationEffect.createWaveform(new long[]{0, 30, 30, 40}, new int[]{0, 25, 45, 80}, -1));
+                } else {
+                    int ms = kind.equals("big") ? 40 : (kind.equals("special") ? 25 : (kind.equals("match") ? 14 : 8));
+                    int amp = kind.equals("big") ? 200 : (kind.equals("special") ? 140 : (kind.equals("match") ? 90 : 50));
+                    v.vibrate(VibrationEffect.createOneShot(ms, amp));
+                }
+                return;
+            }
+            v.vibrate(kind.equals("big") ? 40 : 15);
+        } catch (Exception e) { /* never crash for a buzz */ }
     }
 }

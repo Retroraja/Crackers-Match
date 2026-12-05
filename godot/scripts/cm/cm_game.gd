@@ -19,8 +19,8 @@ signal buzz(ms: int, amp: float)   # 4 Dec: soft haptics (app.vib checks Setting
 var gspeed := 1.2   # web GSPEED: speed x1 = 1.2, x2 = 1.65, x3 = 2.2
 var mN := 0
 
-const COL := ["#E8123C", "#1E5BFF", "#0DB865", "#2B3FBF", "#8A2BE2", "#2A2A30"]  # 4 Dec: kind 5 is now the black cracker  # fx.js COL (big smash)
-const COLS := {0: "#E8343B", 1: "#2F6FE0", 2: "#3DBB4A", 3: "#FFD24A", 4: "#8B5CF6", 5: "#3A3A44"}  # b27 COLS (small pieces)
+const COL := ["#E8123C", "#1E5BFF", "#0DB865", "#2B3FBF", "#8A2BE2", "#0E6B6E"]  # 5 Dec: kind 5 is now the soft teal canister  # fx.js COL (big smash)
+const COLS := {0: "#E8343B", 1: "#2F6FE0", 2: "#3DBB4A", 3: "#FFD24A", 4: "#8B5CF6", 5: "#1A8A8C"}  # b27 COLS (small pieces)
 const ID := {"rocket": 6, "flowerpot": 7, "chakra": 8, "skyshot": 9, "atom": 10, "sparkler": 11, "wala": 12, "rail": 13, "matchbox": 14}
 const OT := {"coin": {"hp": 1, "k": "b"}, "crate": {"hp": 1, "k": "b"}, "steel": {"hp": 2, "k": "b"}, "gold": {"hp": 1, "k": "f"}, "hole": {"hp": 999, "k": "b"}, "big": {"hp": 999, "k": "b"},
 	# 18 Nov breakables (approved preview v3.1): 1 cell each, stay in place like a crate
@@ -403,8 +403,9 @@ func stamp() -> void:
 		return
 	var a: int = lv.colors[0]
 	var bb: int = lv.colors[1]
-	var M := {"rocket": {"put": [[0, 1], [0, 2], [0, 4], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0]},
-		"line5": {"put": [[0, 1], [0, 2], [0, 4], [0, 5], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0]},
+	# 5 Dec: "ban" = cells at both ends of the line, never the line colour (rocket lesson must make exactly 4, never 5)
+	var M := {"rocket": {"put": [[0, 1], [0, 2], [0, 4], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0], "ban": [[0, 0], [0, 5]]},
+		"line5": {"put": [[0, 1], [0, 2], [0, 4], [0, 5], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0], "ban": [[0, 0], [0, 6]]},
 		"square": {"put": [[0, 1], [0, 2], [1, 1], [1, 3]], "not": [1, 2], "mv": [1, 3, 0, -1]},
 		"lshape": {"put": [[0, 1], [0, 3], [0, 4], [1, 2], [2, 2]], "not": [0, 2], "mv": [1, 2, -1, 0]}}
 	if not M.has(tt):
@@ -420,6 +421,17 @@ func stamp() -> void:
 		keep[str(p)] = 1
 	b[m.not[0]][m.not[1]].k = bb
 	keep[str(m.not)] = 1
+	var other: int = a
+	for ck in lv.colors:
+		if ck != a and ck != bb:
+			other = ck
+	if other == a:
+		other = bb
+	for p in m.get("ban", []):
+		var e = at2(p[0], p[1])
+		if e != null and not e.has("ob") and e.k < 6:
+			e.k = other
+			keep[str(p)] = 1
 	var g := 0
 	var f: Array = find()
 	while not f.is_empty() and g < 300:
@@ -1194,8 +1206,13 @@ func shape_sc(r: int, c: int) -> Dictionary:
 
 func luck(born: Array) -> void:
 	var p: float = lv.get("luck", 0.0)
-	if int(lv.get("idx", 0)) >= 30:
+	var li := int(lv.get("idx", 0))
+	if li >= 30:
 		p = 0.0   # 23 Nov: from level 31 new crackers are never set up to match
+	elif li < 5:
+		p = minf(p, 0.25)   # 5 Dec: fewer free specials (learning levels)
+	else:
+		p = minf(p, 0.15)   # 5 Dec: fewer free specials, combos from player shapes stay
 	if p <= 0.0 or ended or over or casc >= CHAIN_CAP or randf() > p:
 		return
 	var sp: Array = []

@@ -6,7 +6,7 @@ extends Node2D
 
 const LAY := preload("res://scripts/ui/weblayout.gd")
 # 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
-const RELEASE := true
+const RELEASE := false
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
@@ -167,6 +167,7 @@ func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
 	levels = Levels.all()
 	load_save()
+	wb_check()
 	lite = _weak_phone()
 	if FileAccess.file_exists("user://live3d"):
 		_lt_state = 2
@@ -301,8 +302,18 @@ func _fit() -> void:
 			deb.oy = 112.0 + bdy
 		if f3:
 			f3.OY = 112.0 + bdy
+	for L in [L_card, L_hard]:
+		if L and L.root.get_node_or_null("extlow"):
+			L.root.get_node("extlow").position.y = 842.0 - stage.position.y
 	if home_ui and home_ui.menu:
 		home_ui.menu.fit_bottom(stage.position.y)
+		# 5 Dec: the Level / Build buttons follow the bar down
+		for k in ["hPlay", "hBuild"]:
+			var nd: Control = home_ui.LH.node(k)
+			if nd:
+				if not nd.has_meta("y0"):
+					nd.set_meta("y0", nd.position.y)
+				nd.position.y = float(nd.get_meta("y0")) + stage.position.y
 
 # 23 Nov, tall phones (his Moto): the 390x844 stage sits in the middle of a taller screen. Every full-screen
 # backdrop (the game's blurred picture, the dim behind the level card and other windows) is stretched to cover the
@@ -1694,10 +1705,12 @@ func _build_overlays() -> void:
 		L.root.clip_contents = false
 		for yy in [-600.0, 844.0]:
 			var ext := ColorRect.new()
-			ext.color = Color(0.051, 0.016, 0.125, 0.9)
+			ext.color = Color(0.0184, 0.0539, 0.1227, 0.9)   # 5 Dec: same navy as the card dim edge
 			ext.position = Vector2(-20, yy)
 			ext.size = Vector2(430, 600)
 			ext.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if yy > 0.0:
+				ext.name = "extlow"   # 5 Dec: moved up in _fit so no bright strip shows under the dim on tall phones
 			L.root.add_child(ext)
 			L.root.move_child(ext, 0)
 		Anim.play(L.nodes[1], "spin2", 40.0, 0.0, "linear", -1)
@@ -2469,11 +2482,13 @@ func _card_play() -> void:
 			use.append(k)
 	var toy_new: bool = Q.has("bag") or Q.has("top")
 	# 1 Dec: win streak gifts (free): 1 win = Rocket, 2 = + Bomb, 3 = + Colour Matchbox
-	var gift: Array = ["rocket", "atom", "matchbox"].slice(0, clampi(int(S.get("streak", 0)), 0, 3)) if int(S.lv) >= 5 else []
+	# 5 Dec: win streak gifts REMOVED (he: "very easy to win. No win streak.")
+	# Welcome Back: free start Rocket + Bomb while its 15-minute timer runs
+	var gift: Array = ["rocket", "atom"] if (free_boost_left() > 0 and not is_bonus()) else []
 	run_banners(Q, func():
 		start(card_i)
 		if not gift.is_empty():
-			toast28("Win streak! %d free booster%s" % [gift.size(), "s" if gift.size() > 1 else ""])
+			toast28("Welcome Back! Free Rocket + Bomb")
 		for j in gift.size():
 			var gk: String = gift[j]
 			_after(0.5 + (use.size() + j) * 0.25, func():
@@ -4463,7 +4478,41 @@ func _dev(a: Dictionary) -> void:
 		get_viewport().get_texture().get_image().save_png(a.shot)
 		get_tree().quit()
 		return
-	if t == "card":
+	if t == "wbuild":
+		# dev 5 Dec: wide Area 1 - one build with zoom, screenshots
+		home()
+		await get_tree().create_timer(1.5).timeout
+		if L_sh and L_sh.root.visible:
+			close_sheet()
+		home_ui.notif.visible = false
+		street.skip_to(int(a.get("step", 0)))
+		street.diyas = 99
+		street.busy = true
+		await get_tree().create_timer(0.5).timeout
+		get_viewport().get_texture().get_image().save_png("%s-0.png" % a.shots)
+		street.run_next()
+		for k in [0.3, 0.7, 1.4, 2.6, 3.4]:
+			get_tree().create_timer(k).timeout.connect(func(): get_viewport().get_texture().get_image().save_png("%s-%.1f.png" % [a.shots, k]))
+		await get_tree().create_timer(4.0).timeout
+		get_tree().quit()
+	elif t == "wb":
+		# dev 5 Dec: Welcome Back sheet
+		home()
+		await get_tree().create_timer(1.5).timeout
+		if L_sh and L_sh.root.visible:
+			close_sheet()
+		S.wb = {"start": day_num() - int(a.get("wbday", 0)), "got": int(a.get("wbday", 0))}
+		sheet("welcome")
+	elif t == "home" or t == "homecard":
+		# dev 5 Dec: home screen (optionally with the level card) for tall-phone checks
+		home()
+		await get_tree().create_timer(1.5).timeout
+		if L_sh and L_sh.root.visible:
+			close_sheet()
+		if t == "homecard":
+			await get_tree().create_timer(1.0).timeout
+			open_card(lv)
+	elif t == "card":
 		open_card(lv)
 	elif t == "game" or t == "end" or t == "lose" or t == "win" or t == "meter" or t == "cheer":
 		open_modal(L_card.root, false)
@@ -4976,6 +5025,16 @@ func daily_auto() -> void:
 		and not street.busy and not L_sh.root.visible and not L_ban.root.visible and not L_got.root.visible \
 		and not (lives_box and lives_box.root.visible) and not (prof_edit and prof_edit.visible) \
 		and not (ask_box and ask_box.root.visible) and not (exit_box and exit_box.root.visible) and fakead == null
+	if calm and wb_can() and str(S.get("wbpop", "")) != today():
+		# 5 Dec: Welcome Back gifts replace the Daily popup on that day (never two popups)
+		_dpop_idle += 1
+		if _dpop_idle >= 2:
+			_dpop_idle = 0
+			S.wbpop = today()
+			S.dpop = today()
+			save()
+			sheet("welcome")
+		return
 	if not calm or int(S.lv) < 3 or str(S.get("dpop", "")) == today() or not daily_can():
 		_dpop_idle = 0
 		return
@@ -4986,13 +5045,134 @@ func daily_auto() -> void:
 		save()
 		sheet("daily")
 
+# ================================================================== 5 Dec: Welcome Back gifts
+# A player who comes back after 3+ days away gets 3 days of gifts. Day 1 at once, Day 2 / Day 3 on the next days
+# (one each day); missing a day ends the gifts. Shown once a day on the home screen instead of the Daily popup.
+const WB_SEC_BOOST := 15 * 60
+const WB_SEC_LIVES := 30 * 60
+const WB_DAYS := [["Free Rocket + Bomb", "Unlimited lives"], ["Free Rocket + Bomb", "Unlimited lives", "Colour Matchbox"],
+	["Free Rocket + Bomb", "Unlimited lives", "300 coins"]]
+
+func day_num() -> int:
+	var d := Time.get_date_dict_from_system()
+	return int(Time.get_unix_time_from_datetime_dict({"year": d.year, "month": d.month, "day": d.day, "hour": 12, "minute": 0, "second": 0}) / 86400)
+
+func wb_check() -> void:
+	var dn := day_num()
+	var last := int(S.get("last_day", 0))
+	if last > 0 and dn - last >= 3 and int(S.lv) >= 3 and not S.has("wb"):
+		S.wb = {"start": dn, "got": 0}
+	if S.has("wb"):
+		var w: Dictionary = S.wb
+		var d := dn - int(w.start)
+		if int(w.got) >= 3 or d > int(w.got) or d < 0:
+			S.erase("wb")   # all three taken, or a day was missed
+	S.last_day = dn
+	save()
+	if OS.get_cmdline_user_args().has("--wbtest"):
+		S.wb = {"start": dn, "got": 0}
+
+func wb_can() -> bool:
+	if not S.has("wb"):
+		return false
+	var w: Dictionary = S.wb
+	return int(w.got) < 3 and day_num() - int(w.start) == int(w.got)
+
+func free_boost_left() -> int:
+	return maxi(0, int(S.get("fb_until", 0)) - int(Time.get_unix_time_from_system()))
+
+func _wb_claim() -> void:
+	if not wb_can():
+		return
+	var w: Dictionary = S.wb
+	var i := int(w.got)
+	var t := int(Time.get_unix_time_from_system())
+	S.fb_until = maxi(int(S.get("fb_until", 0)), t) + WB_SEC_BOOST
+	S.unl_until = maxi(int(S.get("unl_until", 0)), t) + WB_SEC_LIVES
+	if i == 1:
+		add_inv("matchbox", 1)
+	elif i == 2:
+		S.coins += 300
+	w.got = i + 1
+	S.wb = w
+	save()
+	sfx.play("win", 0.6)
+	toast28("Gifts claimed! Free boosters for 15 min")
+	if home_ui:
+		home_ui.refresh()
+	sheet("welcome")
+
+func _wb_rows() -> float:
+	var w: Dictionary = S.get("wb", {"start": day_num(), "got": 3})
+	var got := int(w.got)
+	var can := wb_can()
+	var hdr := TopBar.label(17, Color("#5B2A86"))
+	hdr.text = "We missed you! A gift for 3 days in a row."
+	hdr.position = Vector2(0, 0)
+	hdr.size = Vector2(354, 26)
+	sh_body.add_child(hdr)
+	var cw := 112.0
+	var ch := 196.0
+	for i in 3:
+		var tpl := 6 if (can and i == got) else 9
+		var c := sub(L_sd, tpl, sh_body)
+		c.position = Vector2(i * (cw + 9), 34)
+		resize_box(c, Vector2(cw, ch))
+		set_t(c, "Day %d" % (i + 1))
+		if lbl(c):
+			lbl(c).size.x = cw
+			lbl(c).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			lbl(c).position = Vector2(0, 6)
+		for k in ["img", "b"]:
+			var kk := kid(c, k)
+			if kk:
+				kk.visible = false
+		# gift pictures: rocket + bomb (15 min), heart (30 min), then the day's extra
+		TopBar.pic("art/crk/b6.webp", Vector2(cw / 2 - 44, 30), Vector2(44, 44), c)
+		TopBar.pic("art/crk/b10.webp", Vector2(cw / 2, 30), Vector2(44, 44), c)
+		var l1 := TopBar.label(12, Color("#3A1466"))
+		l1.text = "15 min"
+		l1.position = Vector2(0, 74)
+		l1.size = Vector2(cw, 16)
+		c.add_child(l1)
+		TopBar.pic("art/web/fe-heart.png", Vector2(cw / 2 - 18, 94), Vector2(36, 36), c)
+		var l2 := TopBar.label(12, Color("#3A1466"))
+		l2.text = "30 min"
+		l2.position = Vector2(0, 130)
+		l2.size = Vector2(cw, 16)
+		c.add_child(l2)
+		if i > 0:
+			var ex := TopBar.pic("art/crk/b14.webp" if i == 1 else "art/ui-coin.webp", Vector2(cw / 2 - 20, 148), Vector2(40, 40), c)
+			ex.name = "extra"
+			if i == 2:
+				var l3 := TopBar.label(14, Color.WHITE, 5, Color("#7A4A00"))
+				l3.text = "300"
+				l3.position = Vector2(cw / 2 + 6, 168)
+				l3.size = Vector2(40, 20)
+				c.add_child(l3)
+		if i < got:
+			c.modulate = Color(1, 1, 1, 0.6)
+			var tk := AppFx.Tick.new(Vector2(30, 30), Color("#22C55E"), 4)
+			tk.position = Vector2(cw - 34, 4)
+			c.add_child(tk)
+		elif not (can and i == got):
+			TopBar.pic("art/menu/lock.png", Vector2(cw - 32, 4), Vector2(28, 28), c)
+			c.modulate = Color(0.85, 0.85, 0.9, 1)
+	var b := sub(L_sd, 27, sh_body)
+	b.position = Vector2(0, 34 + ch + 14)
+	set_t(b, "Claim" if can else ("Come back tomorrow" if got < 3 else "All gifts claimed"))
+	if not can:
+		set_bg(b, Color("#BDB3A6"))
+	tap(b, _wb_claim)
+	return 34 + ch + 14 + b.size.y + 6
+
 func daily_can() -> bool:
 	return S.get("daily", {}).get("last", "") != today()
 
 func sheet(n: String) -> void:
 	sh_name = n
 	sfx.play("ui_tab", 0.45)   # 26 Nov: soft tap, the swoosh was too strong
-	var ttl: String = {"shop": "Shop", "daily": "Daily rewards & tasks", "bag": "My crackers", "set": "Settings"}[n]
+	var ttl: String = {"shop": "Shop", "daily": "Daily rewards & tasks", "bag": "My crackers", "set": "Settings", "welcome": "Welcome Back!"}[n]
 	set_t(L_sh.node("sTitle"), ttl)
 	for c in sh_body.get_children():
 		c.queue_free()
@@ -5002,6 +5182,7 @@ func sheet(n: String) -> void:
 		"daily": y = _daily_rows()
 		"bag": y = _bag_rows()
 		"set": y = _set_rows()
+		"welcome": y = _wb_rows()
 	sh_body.custom_minimum_size = Vector2(354, y)
 	sh_body.size = sh_body.custom_minimum_size
 	sh_scroll.set_height(sh_body.size.y)
@@ -5386,19 +5567,26 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.5"
+const VERSION := "0.6"
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
 var _vib_last := 0
 func vib(ms: int, amp: float = -1.0) -> void:
 	# 4 Dec: soft haptics like Dream Mania - short, light, never stacked (min 60 ms between buzzes)
+	# 5 Dec: on Android use the phone's own crisp haptic effects (CMAds plugin: Composition / predefined effects)
 	if not bool(S.get("vib", true)):
 		return
+	var kind: String = {6: "swap", 8: "land", 12: "match", 25: "special", 40: "big"}.get(ms, "ui")
 	var now := Time.get_ticks_msec()
-	if now - _vib_last < 60:
-		return
-	_vib_last = now
-	Input.vibrate_handheld(ms, amp)
+	if kind != "swap":
+		# the swap slide is exempt from the gap (and never blocks the match that follows)
+		if now - _vib_last < 60:
+			return
+		_vib_last = now
+	if ads != null:   # the CMAds plugin always ships with haptic()
+		ads.haptic(kind)
+	else:
+		Input.vibrate_handheld(ms, amp)
 
 func _set_row(y: float, title: String, small: String, btn: String, on: bool, f: Callable) -> float:
 	var r := _srow(L_ss, 5, y, "", title, small)

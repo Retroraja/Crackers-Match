@@ -1,3 +1,17 @@
+# Build 0.6 (code 8) - 5 Dec (test build, RELEASE false)
+1. Welcome Back gifts (3+ days away): 3 days, Day 1 now, Day 2/3 next days, a missed day ends them. Each day: free start
+   Rocket + Bomb for 15 min (fb_until) + unlimited lives 30 min; Day 2 + Colour Matchbox, Day 3 + 300 coins. Replaces
+   the Daily popup that day. Sheet "welcome" (cm_app _wb_rows). Dev: -- --t=wb --wbday=0
+2. Rocket Lesson: the cells at both ends of the 4-line are never the line colour (always exactly 4).
+3. Haptics: CMAds.haptic(kind) - Android Composition primitives (12+), predefined effects (10+), soft waveform (8+).
+   Swap = soft rise + tick when the crackers settle.
+4. Sideways rockets b15/b16 x1.3 thicker; standing rocket b6, cone b7, sparklers b11 shrunk to fit their tile.
+5. Win streak removed. 6. Luck: levels 1-5 max 0.25, 6-30 max 0.15, 31+ 0.
+7. Tall phones: bottom menu bar + Level/Build buttons sit at the real screen bottom; level card dim has no gap.
+8. Level 15 moves 26 -> 21 (70 and 90 stay 26: auto-play still loses there).
+9. Test tools on (RELEASE false). 10. Area 1 = one wide picture (a1w.json, WIDE_A1 in pic_street.gd), build zooms 2x in.
+11. Kind-5 cracker = soft teal, blast colours #0E6B6E / #1A8A8C.
+
 # BUILD 0.5 (code 7, 4 Dec) — APK only. In it (full notes: claude.ai project doc claude/next-build-list-24nov.md):
 #  - Phone icon = big polished rocket on cream with plain gold frame (previews/icons/store_icon_512.png re-made: the
 #    1 Dec file was never committed). App name "Crackers Match". Godot logo at start KEPT (his call, branding).

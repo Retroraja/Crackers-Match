@@ -397,7 +397,7 @@ func streak_ui() -> void:
 			TopBar.pic("art/menu/circle.png", Vector2.ZERO, Vector2(32, 32), c)
 			TopBar.pic(["art/crk/b6.webp", "art/crk/b10.webp", "art/crk/b14.webp"][i], Vector2(4, 4), Vector2(24, 24), c)
 	var n := int(app.S.get("streak", 0))
-	streak_box.visible = int(app.S.lv) >= 5 and LH.node("hPlay").visible
+	streak_box.visible = false   # 5 Dec: win streak removed
 	for i in 3:
 		var c: Control = streak_box.get_node("m%d" % i)
 		c.modulate = Color.WHITE if i < n else Color(0.35, 0.35, 0.42, 0.85)

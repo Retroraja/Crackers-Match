@@ -23,8 +23,11 @@ AREAS = {
     3: {"n": 9, "pics": [("a3p0", [0, 1, 2, 3, 4, 5, 6, 7, 8])], "sky": False},
     # Area 4 (25 Nov): GHILLI Delivery Hub, one home picture holds all 9 builds (tools/pic/a4_render.sh -> a4_pics.py)
     4: {"n": 9, "pics": [("a4p0", [0, 1, 2, 3, 4, 5, 6, 7, 8])], "sky": False},
+    # 5 Dec: Area 1 as ONE wide picture (all 10 builds on one screen) -> a1w.json, a1w_p0*.webp
+    # camera: --area=1 --p=0,58,78 --l=-0.5,0,17 (fov 52) -> RENDER_DIR/a1w
+    11: {"n": 10, "pics": [("a1w", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], "sky": True, "pre": "a1w"},
 }
-ONLY = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else list(AREAS)   # e.g. "3": only that area
+ONLY = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [1, 2, 3, 4]   # e.g. "3": only that area
 
 
 def load(path, sky, night=0.0):
@@ -86,7 +89,8 @@ def main():
         data = {"w": W, "h": H, "pics": []}
         for p, (d, builds) in enumerate(cfg["pics"]):
             st = [np.asarray(load(os.path.join(R, d, "s%d.png" % k), cfg["sky"])) for k in range(cfg["n"] + 1)]
-            base = "a%d_p%d.webp" % (A, p)
+            pre = cfg.get("pre", "a%d" % A)
+            base = "%s_p%d.webp" % (pre, p)
             Image.fromarray(st[0]).save(os.path.join(OUT, base), quality=86, method=6)
             P = {"base": "res://street/pics/" + base, "builds": builds, "st": []}
             for i in range(cfg["n"]):
@@ -102,7 +106,7 @@ def main():
                     ys, xs = np.nonzero(pm > 8)
                     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
                     rgba = np.dstack([st[i + 1][y0:y1, x0:x1], pm[y0:y1, x0:x1]])
-                    name = "a%d_p%d_b%d_%d.webp" % (A, p, i, j)
+                    name = "%s_p%d_b%d_%d.webp" % (pre, p, i, j)
                     Image.fromarray(rgba, "RGBA").save(os.path.join(OUT, name), quality=88, method=6)
                     E["parts"].append({"img": "res://street/pics/" + name, "r": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)],
                                        "piv": [float((x0 + x1) / 2), float(y1)], "big": bool((pm > 128).sum() > W * H * 0.12)})
@@ -110,9 +114,11 @@ def main():
                 P["st"].append(E)
                 print("a%d p%d build %d: %d parts" % (A, p, i, len(parts)))
             data["pics"].append(P)
-        with open(os.path.join(OUT, "a%d.json" % A), "w") as f:
+        with open(os.path.join(OUT, "%s.json" % cfg.get("pre", "a%d" % A)), "w") as f:
             json.dump(data, f)
     # title picture and the Area 1 dusk picture
+    if 1 not in ONLY:
+        return
     t = os.path.join(R, "title/s10.png")
     if os.path.exists(t):
         load(t, True).save(os.path.join(G, "art/web/title_base.webp"), quality=88, method=6)

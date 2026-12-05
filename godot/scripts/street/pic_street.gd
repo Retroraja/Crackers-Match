@@ -12,6 +12,9 @@ var cur := 0               # picture on screen
 var _fx: PicFx
 var _slide_t: Tween
 var _drag := {}
+# 5 Dec: Area 1 is ONE wide picture (all builds on one screen, no sliding). The old close-up pictures (a1.json)
+# are kept: set false to go back (also saved on branch save/area1-multi-pictures).
+const WIDE_A1 := true
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -33,7 +36,8 @@ func _load(a: int) -> void:
 	for p in pics:
 		p.queue_free()
 	pics.clear()
-	D = JSON.parse_string(FileAccess.get_file_as_string("res://street/pics/a%d.json" % a))
+	var jf := "res://street/pics/a1w.json" if (a == 1 and WIDE_A1) else "res://street/pics/a%d.json" % a
+	D = JSON.parse_string(FileAccess.get_file_as_string(jf))
 	for P in D.pics:
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -212,13 +216,14 @@ func story_clear() -> void:
 # Area 1 end: the factory picture fades to its dusk render (rendered with the street's night light)
 var _dusk_r: TextureRect
 func dusk(d: float) -> void:
-	if not ResourceLoader.exists("res://street/pics/a%d_dusk.webp" % area):
+	var dp := "res://street/pics/a1w_dusk.webp" if _wide() else "res://street/pics/a%d_dusk.webp" % area
+	if not ResourceLoader.exists(dp):
 		var tw := view.create_tween()
 		tw.tween_method(night, 0.0, 0.7, d)
 		return
 	var c: Control = pics[cur]
 	_dusk_r = TextureRect.new()
-	_dusk_r.texture = load("res://street/pics/a%d_dusk.webp" % area)
+	_dusk_r.texture = load(dp)
 	_dusk_r.size = c.size
 	_dusk_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dusk_r.modulate.a = 0.0
@@ -319,6 +324,9 @@ func _fade_inside(p: int, done: Callable) -> void:
 
 # the home screen passes drags on the empty street here: swipe to the earlier pictures and back
 func drag_input(e: InputEvent) -> void:
+	if _wide():
+		_pinch_input(e)
+		return
 	if busy or pics.size() < 2:
 		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -350,6 +358,42 @@ func drag_input(e: InputEvent) -> void:
 			pics[i].visible = i == cur or (i == nb and i >= 0 and i <= top)
 		if nb >= 0 and nb <= top:
 			_place(nb, o + (-1.0 if dx > 0 else 1.0))
+
+# 5 Dec, wide Area 1: pinch with two fingers to zoom into the street; on release it springs back
+var _touch := {}
+var _pinch := {}
+func _pinch_input(e: InputEvent) -> void:
+	if busy:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_touch[e.index] = e.position
+		else:
+			_touch.erase(e.index)
+		if _touch.size() == 2:
+			var ks: Array = _touch.keys()
+			var a: Vector2 = _touch[ks[0]]
+			var b: Vector2 = _touch[ks[1]]
+			var c: Control = pics[0]
+			var mid := (a + b) / 2.0
+			_pinch = {"d0": maxf(20.0, a.distance_to(b)), "z0": c.scale.x / _k(), "p": (mid - c.position) / c.scale.x}
+		elif _touch.size() < 2 and not _pinch.is_empty():
+			var z0: float = pics[0].scale.x / _k()
+			var p: Vector2 = _pinch.p
+			_pinch = {}
+			var t := view.create_tween()
+			t.tween_method(func(k: float): _zoom(p, lerpf(z0, 1.0, k)), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(_layout)
+	elif e is InputEventScreenDrag and _touch.has(e.index):
+		_touch[e.index] = e.position
+		if _touch.size() == 2 and not _pinch.is_empty():
+			var ks: Array = _touch.keys()
+			var d: float = (_touch[ks[0]] as Vector2).distance_to(_touch[ks[1]])
+			_zoom(_pinch.p, clampf(float(_pinch.z0) * d / float(_pinch.d0), 1.0, 2.5))
+	elif e is InputEventMagnifyGesture:
+		var c: Control = pics[0]
+		var p: Vector2 = (e.position - c.position) / c.scale.x
+		_zoom(p, clampf(c.scale.x / _k() * e.factor, 1.0, 2.5))
 
 func _snap_from_drag(to: int, dx: float) -> void:
 	var from := cur
@@ -386,6 +430,9 @@ func run_next() -> void:
 		var cont := func():
 			if area == 4 and T.has("place") and D.has("a4"):
 				_deliver(i, T)
+				return
+			if _wide():
+				_wide_build(i, T)
 				return
 			_pop(i)
 			if area == 4:
@@ -526,6 +573,30 @@ func _img(path: String) -> TextureRect:
 	t.stretch_mode = TextureRect.STRETCH_SCALE
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
+
+func _wide() -> bool:
+	return area == 1 and WIDE_A1 and pics.size() == 1
+
+func _site_pic(i: int) -> Vector2:
+	for S in D.pics[0].st:
+		if int(S.i) == i:
+			return Vector2(S.site[0], S.site[1])
+	return Vector2(D.w / 2.0, D.h / 2.0)
+
+# 5 Dec, wide Area 1: zoom ~2x into the build spot (0.4 s), the build pops in with bounce + dust + sparkles and a
+# soft gold glow, hold ~2 s, then ease back out to the whole street
+func _wide_build(i: int, T: Dictionary) -> void:
+	var sp := _site_pic(i)
+	tween(0.4, func(k: float): _zoom(sp, 1.0 + sm(k)))
+	after(0.4, func():
+		_pop(i)
+		_gold_glow(site_of(i))
+		sfx.emit("bk:%s:%.2f" % [kind_of(T), 2.2 / SPEED]))
+	after(2.4, func():
+		tween(0.55, func(k: float): _zoom(sp, 2.0 - sm(k))))
+	after(3.0, func():
+		_layout()
+		_task_finished())
 
 # home picture zoomed z times around picture point p (z = 1: normal)
 func _zoom(p: Vector2, z: float) -> void:
