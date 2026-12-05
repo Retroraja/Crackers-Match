@@ -123,131 +123,366 @@ func _real_factory(on: bool) -> void:
 	for n in top.find_children("*", "Node3D", true, false):
 		n.visible = on
 
-# ---------------------------------------------------------------- yard builds: inside his camera view, close to the factory
-# every build faces the camera (front = +z)
-func gate_wall() -> void:   # 1: wooden fence round the yard
-	for z in range(-58, -40, 2):
-		P("Prop_WoodenFence_Single", Vector3(-5.4, 0, z), 90, 1.0, {})
-		P("Prop_WoodenFence_Single", Vector3(5.4, 0, z), 90, 1.0, {})
+# ---------------------------------------------------------------- yard builds (5 Dec polish: real kit textures, no plain blocks)
+# camera is centred (x = 0). Visible half-width on a tall phone ~0.22 x depth. Usable band: z -45 .. -60.
+var KM := {}
+func kmat(n: String, tri := 0.5, tint := "") -> StandardMaterial3D:
+	var key := n + str(tri) + tint
+	if not KM.has(key):
+		var m: StandardMaterial3D = load("res://street/kit/mat_%s.tres" % n).duplicate()
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * tri
+		if tint != "":
+			m.albedo_color = Color(tint)
+		KM[key] = m
+	return KM[key]
 
-func tank() -> void:   # 2: water tank behind the factory plot, left, above the roof line
-	var x := -4.4
-	var z := -62.0
-	for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		box(Vector3(x + d.x * 0.8, 4.0, z + d.y * 0.8), Vector3(0.22, 8.0, 0.22), "#6a6f76")
-	box(Vector3(x, 3.0, z + 0.8), Vector3(1.8, 0.12, 0.12), "#6a6f76")
-	box(Vector3(x, 6.0, z + 0.8), Vector3(1.8, 0.12, 0.12), "#6a6f76")
-	cyl(Vector3(x, 8.9, z), 1.4, 2.0, "#5a8fbf", null, 0.3)
-	cyl(Vector3(x, 10.0, z), 1.5, 0.18, "#3d6688", null, 0.3)
+func kbox(pos: Vector3, size: Vector3, n: String, par: Node3D = null, tri := 0.5, tint := "") -> MeshInstance3D:
+	var mi := box(pos, size, "#ffffff", par)
+	mi.material_override = kmat(n, tri, tint)
+	return mi
 
-func godown() -> void:   # 3: store room left of the factory, door to the camera
+func kcyl(pos: Vector3, r: float, h: float, n: String, par: Node3D = null, tri := 0.5, tint := "") -> MeshInstance3D:
+	var mi := cyl(pos, r, h, "#ffffff", par)
+	mi.material_override = kmat(n, tri, tint)
+	return mi
+
+func gold() -> StandardMaterial3D:
+	if not M.has("gold"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("#e8b440")
+		m.metallic = 0.85
+		m.roughness = 0.3
+		M["gold"] = m
+	return M["gold"]
+
+var LBL := {}
+func label_mat(i: int, top := false) -> StandardMaterial3D:
+	var key := ("t" if top else "f") + str(i)
+	if not LBL.has(key):
+		var img := Image.load_from_file(ProjectSettings.globalize_path("res://tools/pic/labels/%s%d.png" % ["top" if top else "box", i]))
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.roughness = 0.6
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		LBL[key] = m
+	return LBL[key]
+
+const BOXC := ["#ce2824", "#f0b21e", "#2868c8", "#289650", "#e26024"]
+# a printed cracker box: coloured carton, our cracker picture on the front, lid stripe on top
+func cracker_box(pos: Vector3, c: int, par: Node3D, s := 1.0, rot := 0.0) -> void:
 	var g := Node3D.new()
-	g.position = Vector3(-5.0, 0, -56.6)
-	g.scale = Vector3.ONE * 0.62
+	g.position = pos
+	g.rotation_degrees.y = rot
+	g.scale = Vector3.ONE * s
+	par.add_child(g)
+	var i := c % BOXC.size()
+	var b := box(Vector3.ZERO, Vector3(0.64, 0.4, 0.46), BOXC[i], g)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(BOXC[i]).darkened(0.08)
+	m.roughness = 0.65
+	b.material_override = m
+	for side in [1.0, -1.0]:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.62, 0.38)
+		q.mesh = qm
+		q.material_override = label_mat(i)
+		q.position = Vector3(0, 0, 0.232 * side)
+		q.rotation_degrees.y = 0.0 if side > 0 else 180.0
+		g.add_child(q)
+	var t := MeshInstance3D.new()
+	var tm := QuadMesh.new()
+	tm.size = Vector2(0.62, 0.44)
+	t.mesh = tm
+	t.material_override = label_mat(i, true)
+	t.position = Vector3(0, 0.202, 0)
+	t.rotation_degrees.x = -90
+	g.add_child(t)
+
+func gate_wall() -> void:   # 1: ENTRANCE ARCH (thoranam) at the front of the yard
+	var g := Node3D.new()
+	g.position = Vector3(0, 0, -52.4)
+	g.scale = Vector3(1.4, 1.08, 1.0)
 	root.add_child(g)
-	var T := {"0": "#8a5a34", "1": "#f1dcb8"}
-	P("Wall_Plaster_Window_Wide_Round", Vector3(-2, 0, 2), 0, 1.0, T, g)
-	P("Window_Wide_Round1", Vector3(-2, 0, 2), 0, 1.0, {"0": "#8a5a34"}, g)
-	P("Wall_Plaster_Door_Round", Vector3(0, 0, 2), 0, 1.0, T, g)
-	P("Door_1_Round", Vector3(-0.53, 0, 1.95), 0, 1.0, {"0": "#8a5a34"}, g)
-	P("Wall_Plaster_Window_Wide_Round", Vector3(2, 0, 2), 0, 1.0, T, g)
-	P("Window_Wide_Round1", Vector3(2, 0, 2), 0, 1.0, {"0": "#8a5a34"}, g)
+	for x in [-2.3, 2.3]:
+		kbox(Vector3(x, 0.25, 0), Vector3(0.95, 0.5, 0.95), "MI_RockTrim", g, 0.8)
+		kbox(Vector3(x, 1.75, 0), Vector3(0.62, 2.5, 0.62), "MI_Brick", g, 0.7, "#f3e2c8")
+		kbox(Vector3(x, 3.1, 0), Vector3(0.85, 0.22, 0.85), "MI_RockTrim", g, 0.8)
+		# gold kalash on each pillar
+		var k := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.24
+		sp.height = 0.42
+		k.mesh = sp
+		k.material_override = gold()
+		k.position = Vector3(x, 3.42, 0)
+		g.add_child(k)
+		var kt := cyl(Vector3(x, 3.68, 0), 0.08, 0.16, "#ffffff", g)
+		kt.material_override = gold()
+	# carved top beam with a little gable
+	kbox(Vector3(0, 3.05, 0), Vector3(4.2, 0.42, 0.5), "MI_WoodTrim", g, 0.6, "#a8522a")
+	kbox(Vector3(0, 3.36, 0), Vector3(4.5, 0.12, 0.62), "MI_WoodTrim", g, 0.6, "#7a3a1c")
+	# marigold garlands (3 swags) + mango-leaf toran along the beam
+	var mo := StandardMaterial3D.new()
+	mo.albedo_color = Color("#ff8a1a")
+	mo.roughness = 0.75
+	var my := StandardMaterial3D.new()
+	my.albedo_color = Color("#ffc21a")
+	my.roughness = 0.75
+	var lf := StandardMaterial3D.new()
+	lf.albedo_color = Color("#3f8a2a")
+	lf.roughness = 0.6
+	for sw in 3:
+		var x0 := -2.0 + sw * 1.333
+		for j in 15:
+			var t := j / 14.0
+			var bead := MeshInstance3D.new()
+			var bs := SphereMesh.new()
+			bs.radius = 0.075
+			bs.height = 0.15
+			bead.mesh = bs
+			bead.material_override = mo if j % 2 == 0 else my
+			bead.position = Vector3(x0 + t * 1.333, 2.82 - sin(t * PI) * 0.42, 0.27)
+			g.add_child(bead)
+	for j in 17:
+		var leaf := MeshInstance3D.new()
+		var ls := SphereMesh.new()
+		ls.radius = 0.07
+		ls.height = 0.34
+		leaf.mesh = ls
+		leaf.material_override = lf
+		leaf.position = Vector3(-2.0 + j * 0.25, 2.66, 0.3)
+		g.add_child(leaf)
+	# hanging marigold strings on the pillars
+	for x in [-2.0, 2.0]:
+		for j in 9:
+			var bead2 := MeshInstance3D.new()
+			var b2 := SphereMesh.new()
+			b2.radius = 0.07
+			b2.height = 0.14
+			bead2.mesh = b2
+			bead2.material_override = mo if j % 2 == 0 else my
+			bead2.position = Vector3(x, 2.75 - j * 0.15, 0.32)
+			g.add_child(bead2)
+
+func tank() -> void:   # 2: steel water tank on a frame, back left
+	var g := Node3D.new()
+	g.position = Vector3(-3.7, 0, -61.5)
+	root.add_child(g)
+	for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		kbox(Vector3(d.x * 0.8, 3.0, d.y * 0.8), Vector3(0.2, 6.0, 0.2), "MI_Trim_Metal", g, 1.0, "#8a8f96")
+	for y in [1.6, 3.4, 5.2]:
+		kbox(Vector3(0, y, 0.8), Vector3(1.8, 0.1, 0.1), "MI_Trim_Metal", g, 1.0, "#8a8f96")
+		kbox(Vector3(0, y, -0.8), Vector3(1.8, 0.1, 0.1), "MI_Trim_Metal", g, 1.0, "#8a8f96")
+	# ladder
+	for x in [0.95, 1.25]:
+		kbox(Vector3(x, 3.4, 0.9), Vector3(0.06, 6.8, 0.06), "MI_Trim_Metal", g, 1.0, "#6a6f76")
+	for k in 14:
+		kbox(Vector3(1.1, 0.4 + k * 0.45, 0.9), Vector3(0.32, 0.05, 0.05), "MI_Trim_Metal", g, 1.0, "#6a6f76")
+	var tk := cyl(Vector3(0, 7.1, 0), 1.35, 2.1, "#ffffff", g)
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color("#9fb4c6")
+	tm.metallic = 0.6
+	tm.roughness = 0.35
+	tk.material_override = tm
+	for y in [6.3, 7.1, 7.9]:
+		var rb := cyl(Vector3(0, y, 0), 1.38, 0.08, "#ffffff", g)
+		rb.material_override = kmat("MI_Trim_Metal", 1.0, "#5c6770")
+	var lid := MeshInstance3D.new()
+	var cn := CylinderMesh.new()
+	cn.top_radius = 0.15
+	cn.bottom_radius = 1.45
+	cn.height = 0.5
+	lid.mesh = cn
+	lid.material_override = kmat("MI_Trim_Metal", 1.0, "#5c6770")
+	lid.position = Vector3(0, 8.4, 0)
+	g.add_child(lid)
+
+func godown() -> void:   # 3: brick store room left of the factory, door to the camera
+	var g := Node3D.new()
+	g.position = Vector3(-3.95, 0, -55.6)
+	g.scale = Vector3.ONE * 0.42
+	root.add_child(g)
+	var T := {"0": "#6a3a22", "2": "#e9d2b0"}
+	P("Wall_UnevenBrick_Window_Wide_Round", Vector3(-2, 0, 2), 0, 1.0, T, g)
+	P("Window_Wide_Round1", Vector3(-2, 0, 2), 0, 1.0, {"0": "#6a3a22"}, g)
+	P("Wall_UnevenBrick_Door_Round", Vector3(0, 0, 2), 0, 1.0, T, g)
+	P("Door_1_Round", Vector3(-0.53, 0, 1.95), 0, 1.0, {"0": "#6a3a22"}, g)
+	P("Wall_UnevenBrick_Window_Wide_Round", Vector3(2, 0, 2), 0, 1.0, T, g)
+	P("Window_Wide_Round1", Vector3(2, 0, 2), 0, 1.0, {"0": "#6a3a22"}, g)
 	for xx in [-2.0, 0.0, 2.0]:
-		P("Wall_Plaster_Straight", Vector3(xx, 0, -2), 180, 1.0, T, g)
+		P("Wall_UnevenBrick_Straight", Vector3(xx, 0, -2), 180, 1.0, T, g)
 	for zz in [-1.0, 1.0]:
-		P("Wall_Plaster_Straight", Vector3(3, 0, zz), 90, 1.0, T, g)
-		P("Wall_Plaster_Straight", Vector3(-3, 0, zz), -90, 1.0, T, g)
-	P("Roof_RoundTiles_6x4", Vector3(0, 3.12, 0), 0, 1.0, {"0": "#8a5a34", "1": "#3f7f9a"}, g)
+		P("Wall_UnevenBrick_Straight", Vector3(3, 0, zz), 90, 1.0, T, g)
+		P("Wall_UnevenBrick_Straight", Vector3(-3, 0, zz), -90, 1.0, T, g)
+	for c in [[3, 2, 0], [-3, 2, 90], [3, -2, -90], [-3, -2, 180]]:
+		P("Corner_Exterior_Brick", Vector3(c[0], 0, c[1]), c[2], 1.0, {"0": "#e9d2b0"}, g)
+	P("Roof_RoundTiles_6x4", Vector3(0, 3.12, 0), 0, 1.0, {"0": "#6a3a22", "1": "#c0582e"}, g)
 	P("Roof_Front_Brick6", Vector3(0, 3.12, 2), 0, 1.0, T, g)
 	P("Roof_Front_Brick6", Vector3(0, 3.12, -2), 180, 1.0, T, g)
-	for k in 3:
-		P("Crate_Wooden", Vector3(-2.2 + k * 0.9, 0, 3.0), k * 20.0, 0.9, {}, g)
+	P("Lantern_Wall", Vector3(-1.2, 2.2, 2.05), 0, 1.2, {}, g)
+	for k in 2:
+		P("Crate_Wooden", Vector3(1.6 + k * 0.95, 0, 3.0), k * 15.0, 0.95, {}, g)
+	P("Bag", Vector3(-2.2, 0, 3.0), 0, 1.6, {}, g)
+	P("Bag", Vector3(-1.6, 0, 3.2), 50, 1.5, {}, g)
 
-const BOXC := ["#d8322a", "#f0b62a", "#2f6fd0", "#2f9a55", "#e0602a"]
-func cracker_box(pos: Vector3, c: int, par: Node3D, s := 1.0) -> void:
-	box(pos, Vector3(0.62, 0.36, 0.44) * s, BOXC[c % BOXC.size()], par)
-	box(pos + Vector3(0, 0.0, 0.225 * s), Vector3(0.44, 0.16, 0.02) * s, "#fff2c8", par)
-
-func drying_yard() -> void:   # 4: cracker boxes out in the sun on low wooden racks, both sides
+func drying_yard() -> void:   # 4: printed cracker boxes on wooden racks, drying in the sun
 	for side in [-1, 1]:
 		var g := Node3D.new()
-		g.position = Vector3(side * 2.7, 0, -47.2)
+		g.position = Vector3(side * 1.05, 0, -49.2)
+		g.rotation_degrees.y = side * -4.0
 		root.add_child(g)
-		box(Vector3(0, 0.12, 0), Vector3(2.4, 0.08, 1.6), "#a8743e", g)
-		for lx in [-1.0, 1.0]:
-			for lz in [-0.65, 0.65]:
-				box(Vector3(lx, 0.06, lz), Vector3(0.12, 0.12, 0.12), "#7a5230", g)
+		kbox(Vector3(0, 0.3, 0), Vector3(1.9, 0.08, 1.2), "MI_WoodTrim", g, 0.8, "#b07a46")
+		for lx in [-0.85, 0.85]:
+			for lz in [-0.5, 0.5]:
+				kbox(Vector3(lx, 0.14, lz), Vector3(0.1, 0.28, 0.1), "MI_WoodTrim", g, 0.8, "#7a5230")
 		var k := 0
 		for row in 2:
 			for col in 3:
-				var h := 1 + (k * 7 + (1 if side > 0 else 0)) % 2
-				for lvl in h:
-					cracker_box(Vector3(-0.7 + col * 0.7, 0.36 + lvl * 0.37, -0.4 + row * 0.75), k + lvl + (2 if side > 0 else 0), g)
+				cracker_box(Vector3(-0.6 + col * 0.6, 0.55, -0.27 + row * 0.55), k + (2 if side > 0 else 0), g, 0.85, (k * 13) % 9 - 4.0)
 				k += 1
+		cracker_box(Vector3(-0.3, 0.9, 0.0), 1 if side < 0 else 4, g, 0.85, 6)
 
-func packing_shed() -> void:   # 5: open packing shed right of the factory, facing the camera
+func packing_shed() -> void:   # 5: open-front brick shed right of the factory, tiled roof, boxes on shelves
 	var g := Node3D.new()
-	g.position = Vector3(4.8, 0, -56.4)
+	g.position = Vector3(3.95, 0, -55.6)
+	g.scale = Vector3.ONE * 0.42
 	root.add_child(g)
-	P("Stall_Empty", Vector3(0, 0, 0), 0, 1.15, {}, g)
-	P("Table_Large", Vector3(0, 0, 1.6), 0, 0.7, {}, g)
-	for k in 4:
-		cracker_box(Vector3(-0.6 + k * 0.42, 0.95, 1.6), k, g, 0.6)
+	var T := {"0": "#6a3a22", "2": "#e9d2b0"}
+	for xx in [-2.0, 0.0, 2.0]:
+		P("Wall_UnevenBrick_Straight", Vector3(xx, 0, -2), 180, 1.0, T, g)
+	for zz in [-1.0, 1.0]:
+		P("Wall_UnevenBrick_Straight", Vector3(3, 0, zz), 90, 1.0, T, g)
+		P("Wall_UnevenBrick_Straight", Vector3(-3, 0, zz), -90, 1.0, T, g)
+	for x in [-3.0, 3.0]:
+		P("Corner_Exterior_Brick", Vector3(x, 0, 2), 0 if x > 0 else 90, 1.0, {"0": "#e9d2b0"}, g)
+	kbox(Vector3(0, 3.0, 2.0), Vector3(6.2, 0.3, 0.3), "MI_WoodTrim", g, 0.6, "#6a3a22")
+	for x in [-1.0, 1.0]:
+		kbox(Vector3(x, 1.5, 2.0), Vector3(0.22, 3.0, 0.22), "MI_WoodTrim", g, 0.6, "#6a3a22")
+	P("Roof_RoundTiles_6x4", Vector3(0, 3.12, 0), 0, 1.0, {"0": "#6a3a22", "1": "#c0582e"}, g)
+	P("Roof_Front_Brick6", Vector3(0, 3.12, 2), 0, 1.0, T, g)
+	P("Roof_Front_Brick6", Vector3(0, 3.12, -2), 180, 1.0, T, g)
+	# shelves with boxes inside (nothing pokes through)
+	for y in [0.0, 1.1]:
+		kbox(Vector3(0, 0.55 + y, -1.4), Vector3(5.4, 0.1, 0.9), "MI_WoodTrim", g, 0.6, "#a8743e")
+		for k in 6:
+			cracker_box(Vector3(-2.2 + k * 0.88, 0.82 + y, -1.4), k + int(y), g, 1.25)
+	# packing table in front with boxes
+	P("Table_Large", Vector3(0, 0, 2.9), 0, 1.0, {}, g)
 	for k in 3:
-		cracker_box(Vector3(1.3, 0.18 + k * 0.37, 1.0), k + 2, g)
+		cracker_box(Vector3(-0.8 + k * 0.8, 1.15, 2.9), k + 1, g, 1.3, (k - 1) * 8.0)
 
-func tea_stall() -> void:   # 6: workers' tea cart, left of the yard
+func cabin() -> void:   # watchman's cabin at the yard front, right
 	var g := Node3D.new()
-	g.position = Vector3(-3.6, 0, -51.4)
-	g.rotation_degrees.y = 25
+	g.position = Vector3(3.2, 0, -46.4)
+	g.rotation_degrees.y = -25
+	g.scale = Vector3.ONE * 0.28
+	root.add_child(g)
+	var T := {"0": "#6a3a22", "1": "#f1dcb8"}
+	P("Wall_Plaster_Window_Wide_Round", Vector3(-1, 0, 1.5), 0, 1.0, T, g)
+	P("Window_Wide_Round1", Vector3(-1, 0, 1.5), 0, 1.0, {"0": "#6a3a22"}, g)
+	P("Wall_Plaster_Door_Round", Vector3(1, 0, 1.5), 0, 1.0, T, g)
+	P("Door_1_Round", Vector3(0.47, 0, 1.45), 0, 1.0, {"0": "#6a3a22"}, g)
+	for xx in [-1.0, 1.0]:
+		P("Wall_Plaster_Straight", Vector3(xx, 0, -1.5), 180, 1.0, T, g)
+	for zz in [-0.5, 0.5]:
+		P("Wall_Plaster_Straight", Vector3(2, 0, zz), 90, 1.0, T, g)
+		P("Wall_Plaster_Straight", Vector3(-2, 0, zz), -90, 1.0, T, g)
+	P("Roof_RoundTiles_4x4", Vector3(0, 3.12, 0), 0, 1.0, {"0": "#6a3a22", "1": "#c0582e"}, g)
+	P("Roof_Front_Brick4", Vector3(0, 3.12, 1.5), 0, 1.0, T, g)
+	P("Roof_Front_Brick4", Vector3(0, 3.12, -1.5), 180, 1.0, T, g)
+	P("Lantern_Wall", Vector3(-0.2, 2.2, 1.55), 0, 1.3, {}, g)
+	P("Chair_1", Vector3(-1.4, 0, 2.6), 20, 1.2, {}, g)
+
+func tea_stall() -> void:   # 6: workers' tea cart with a striped awning, front left
+	var g := Node3D.new()
+	g.position = Vector3(-3.15, 0, -51.0)
+	g.rotation_degrees.y = 28
 	root.add_child(g)
 	P("Stall_Cart_Empty", Vector3.ZERO, 0, 1.0, {}, g)
-	P("Pot_1", Vector3(-0.3, 0.95, 0.1), 0, 0.9, {}, g)
-	for k in 3:
-		P("Mug", Vector3(0.2 + k * 0.26, 0.95, 0.2), 0, 1.1, {}, g)
-	P("Stool", Vector3(0.6, 0, 1.4), 0, 0.9, {}, g)
-	P("Stool", Vector3(-0.6, 0, 1.5), 0, 0.9, {}, g)
+	P("Pot_1", Vector3(-0.35, 0.95, 0.1), 0, 1.0, {}, g)
+	P("Cauldron", Vector3(0.35, 0.95, 0.0), 0, 0.5, {}, g)
+	for k in 4:
+		P("Mug", Vector3(-0.2 + k * 0.22, 0.95, 0.35), 0, 1.1, {}, g)
+	P("Stool", Vector3(0.7, 0, 1.3), 0, 1.0, {}, g)
+	P("Stool", Vector3(-0.5, 0, 1.5), 0, 1.0, {}, g)
 
-func temple() -> void:   # 7: small shrine, right of the yard
+func temple() -> void:   # 7: small white shrine on a stone base, gold top + bell, front right
 	var g := Node3D.new()
-	g.position = Vector3(3.6, 0, -51.2)
-	g.rotation_degrees.y = -25
-	g.scale = Vector3.ONE * 0.9
+	g.position = Vector3(3.15, 0, -50.4)
+	g.rotation_degrees.y = -28
 	root.add_child(g)
-	box(Vector3(0, 0.2, 0), Vector3(1.6, 0.4, 1.6), "#e9e2d0", g)
-	box(Vector3(0, 1.05, 0), Vector3(1.1, 1.3, 1.1), "#f7f1e4", g)
-	box(Vector3(0, 0.95, 0.57), Vector3(0.5, 0.8, 0.04), "#8a2a1a", g)
-	P("Roof_Tower_RoundTiles", Vector3(0, 1.7, 0), 0, 0.36, {"1": "#e8a23a"}, g)
-	P("Flower_3_Group", Vector3(-0.6, 0.4, 0.8), 0, 0.6, {}, g)
-	P("Flower_3_Group", Vector3(0.6, 0.4, 0.8), 0, 0.6, {}, g)
+	kbox(Vector3(0, 0.18, 0), Vector3(1.9, 0.36, 1.9), "MI_RockTrim", g, 0.8)
+	kbox(Vector3(0, 0.45, 0.95), Vector3(0.9, 0.18, 0.35), "MI_RockTrim", g, 0.8)
+	kbox(Vector3(0, 1.25, 0), Vector3(1.25, 1.4, 1.25), "MI_Plaster", g, 0.7, "#fff8ea")
+	kbox(Vector3(0, 1.15, 0.63), Vector3(0.55, 0.95, 0.04), "MI_WoodTrim", g, 0.8, "#9a2a18")
+	kbox(Vector3(0, 2.0, 0), Vector3(1.45, 0.14, 1.45), "MI_RockTrim", g, 0.8)
+	# stepped tower top (shikhara)
+	for k in 4:
+		var w := 1.15 - k * 0.24
+		kbox(Vector3(0, 2.22 + k * 0.26, 0), Vector3(w, 0.26, w), "MI_Plaster", g, 0.7, "#ffe2b0" if k % 2 else "#fff8ea")
+	var top := MeshInstance3D.new()
+	var tsp := SphereMesh.new()
+	tsp.radius = 0.16
+	tsp.height = 0.3
+	top.mesh = tsp
+	top.material_override = gold()
+	top.position = Vector3(0, 3.36, 0)
+	g.add_child(top)
+	var bell := cyl(Vector3(0.45, 1.85, 0.7), 0.07, 0.14, "#ffffff", g)
+	bell.material_override = gold()
+	P("Flower_3_Group", Vector3(-0.7, 0.36, 0.85), 0, 0.6, {}, g)
+	P("Flower_3_Group", Vector3(0.7, 0.36, 0.85), 0, 0.6, {}, g)
 
-func loading() -> void:   # 8: cart loaded with cracker boxes, front right
+func loading() -> void:   # 8: wagon loaded with printed boxes, front right (fully on screen)
 	var g := Node3D.new()
-	g.position = Vector3(3.3, 0, -44.2)
-	g.rotation_degrees.y = 200
-	g.scale = Vector3.ONE * 0.75
+	g.position = Vector3(-2.5, 0, -47.5)
+	g.rotation_degrees.y = 165
+	g.scale = Vector3.ONE * 0.72
 	root.add_child(g)
 	P("Prop_Wagon", Vector3.ZERO, 0, 1.0, {}, g)
 	for k in 5:
-		cracker_box(Vector3(-0.45 + (k % 3) * 0.6, 0.98 + (k / 3) * 0.38, -0.2), k, g, 0.9)
+		cracker_box(Vector3(-0.55 + (k % 3) * 0.6, 1.05 + (k / 3) * 0.42, -0.2), k, g, 0.95, (k * 11) % 7 - 3.0)
 
-func lights() -> void:   # 9: Diwali lanterns + flower bushes
-	for p in [Vector3(-2.2, 0, -53.6), Vector3(2.2, 0, -53.6), Vector3(-1.3, 0, -45.0), Vector3(1.3, 0, -45.0)]:
-		P("lantern_standing", p, 0, 0.75, {})
-	for p in [Vector3(-5.0, 0, -45.5), Vector3(5.0, 0, -48.6), Vector3(-2.0, 0, -49.6), Vector3(2.0, 0, -49.6)]:
-		P("Bush_Common_Flowers", p, 0, 0.8, {})
+func lights() -> void:   # 9: Diwali lanterns + string lights on the arch + flower bushes
+	for p in [Vector3(-1.4, 0, -54.4), Vector3(1.4, 0, -54.4), Vector3(-0.9, 0, -46.0), Vector3(0.9, 0, -46.0)]:
+		P("lantern_standing", p, 0, 0.7, {})
+	for p in [Vector3(4.6, 0, -47.0), Vector3(1.9, 0, -45.2)]:
+		P("Bush_Common_Flowers", p, 0, 0.7, {})
+	# diyas along the yard front
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color("#ffd27a")
+	em.emission_enabled = true
+	em.emission = Color("#ffb040")
+	em.emission_energy_multiplier = 2.5
+	for k in 9:
+		var x := -2.0 + k * 0.5
+		var d := cyl(Vector3(x, 0.06, -44.6), 0.09, 0.08, "#ffffff")
+		d.material_override = kmat("MI_Brick", 1.0, "#c0582e")
+		var fl := MeshInstance3D.new()
+		var fs := SphereMesh.new()
+		fs.radius = 0.04
+		fs.height = 0.12
+		fl.mesh = fs
+		fl.material_override = em
+		fl.position = Vector3(x, 0.17, -44.6)
+		root.add_child(fl)
 
-func decor() -> void:   # always there: a pretty green plot from day one
-	cyl(Vector3(-3.1, 0.05, -44.2), 1.1, 0.06, "#4aa3d8")
-	for k in 10:
-		var a := k * TAU / 10.0
-		P("Pebble_Round_1" if k % 2 == 0 else "Rock_Medium_1", Vector3(-3.1 + cos(a) * 1.15, 0, -44.2 + sin(a) * 1.15), k * 40.0, 0.26 if k % 2 else 0.85, {})
-	P("Bench", Vector3(0.6, 0, -43.4), -10, 0.85, {})
-	for p in [Vector3(-5.2, 0, -52), Vector3(5.3, 0, -53), Vector3(-4.9, 0, -47.6), Vector3(4.9, 0, -46.0), Vector3(-4.8, 0, -40), Vector3(4.6, 0, -40.5)]:
+func decor() -> void:   # always there: grass tufts, flowers, trees framing the plot
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k in 90:
+		var x := rng.randf_range(-5.5, 5.5)
+		var z := rng.randf_range(-60.0, -43.5)
+		if absf(x) < 3.2 and z < -54.0:
+			continue   # not on the factory plot
+		P(["Grass_Common_Short", "Grass_Common_Short", "Clover_1", "Grass_Common_Short"][k % 4], Vector3(x, 0, z), rng.randf() * 360.0, rng.randf_range(0.45, 0.8), {})
+	for p in [Vector3(-5.4, 0, -53), Vector3(5.5, 0, -53.5), Vector3(-4.8, 0, -48.5), Vector3(4.9, 0, -49.0)]:
 		P("Bush_Common_Flowers", p, 0, 0.8, {})
 	for k in 8:
-		P(["Flower_3_Group", "Flower_4_Group"][k % 2], Vector3(-4.4 + k * 1.25, 0, -41.6 - (k % 3) * 0.4), k * 50.0, 0.6, {})
-	for p in [Vector3(-7.0, 0, -59), Vector3(7.0, 0, -60), Vector3(-7.6, 0, -50), Vector3(7.6, 0, -49)]:
+		P(["Flower_3_Group", "Flower_4_Group"][k % 2], Vector3(-3.6 + k * 1.0, 0, -44.0 - (k % 3) * 0.35), k * 50.0, 0.55, {})
+	for p in [Vector3(-7.0, 0, -59), Vector3(7.0, 0, -60), Vector3(-7.6, 0, -51), Vector3(7.6, 0, -50)]:
 		P("CommonTree_%d" % (1 + int(absf(p.z)) % 5), p, p.z * 10.0, 1.0, {})
 
 func plot_sign() -> void:   # before the factory: the plot is marked with pegs + rope and a sign
@@ -282,11 +517,11 @@ func ground() -> void:   # soft green lawn over the old sand clearing
 	nt.height = 512
 	nt.seamless = true
 	var fn := FastNoiseLite.new()
-	fn.frequency = 0.02
+	fn.frequency = 0.035
 	nt.noise = fn
 	var gr := Gradient.new()
-	gr.set_color(0, Color("#4f8a37"))
-	gr.set_color(1, Color("#79b04e"))
+	gr.set_color(0, Color("#47812f"))
+	gr.set_color(1, Color("#6fa646"))
 	nt.color_ramp = gr
 	m.albedo_texture = nt
 	m.uv1_scale = Vector3(3, 3, 1)
@@ -319,7 +554,8 @@ func build(stage: int) -> void:
 	ground()
 	if stage < 10:
 		plot_sign()
-	var B := [gate_wall, tank, godown, drying_yard, packing_shed, tea_stall, temple, loading, lights]
+	# 5 Dec: arch dropped (his call) - build 1 = water tank; + watchman's cabin
+	var B := [tank, godown, drying_yard, packing_shed, tea_stall, temple, cabin, loading, lights]
 	for i in mini(stage, B.size()):
 		B[i].call()
 	decor()

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/a4_board4.webp-cd5db9dcfa32f5a38e83da4890edca
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

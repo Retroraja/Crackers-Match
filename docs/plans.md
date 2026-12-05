@@ -1,3 +1,12 @@
+# Build 0.8 (code 10) - 5 Dec (test build, RELEASE false)
+1. Area 1 factory yard polished (real kit textures, no plain blocks): printed cracker boxes (tools/pic/labels, our
+   cracker art on the front), steel water tank with ladder, brick store room + open packing shed with shelves,
+   stepped white temple with gold top, tea cart, watchman's cabin, wagon with boxes, diyas + lanterns, grass tufts.
+   Arch dropped (his call). Builds: tank, store room, drying yard, packing shed, tea stall, temple, cabin, cart,
+   Diwali lamps, factory. Every build checked visible mid-build at 360x800 (his phone ratio 0.45).
+2. App size: big pictures (>= 0.5 MP and all street/pics) imported as lossy WebP q0.9 instead of lossless
+   (imported 110 -> 65 MB locally); old Area 1 sets (a1_*, a1w*) + unused files excluded in export_presets.cfg.
+
 # Build 0.7 (code 9) - 5 Dec (test build, RELEASE false)
 1. AREA 1 = THE CRACKER FACTORY YARD (his pick): close camera in front of the factory, no road, no long street.
    Start = green plot marked with pegs + rope + "Crackers Factory" sign, materials waiting, pond, bench, flowers.

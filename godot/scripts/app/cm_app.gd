@@ -5567,7 +5567,7 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.7"
+const VERSION := "0.8"
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
 var _vib_last := 0

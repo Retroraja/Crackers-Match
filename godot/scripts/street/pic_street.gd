@@ -18,10 +18,10 @@ const WIDE_A1 := true
 # 5 Dec (his pick): Area 1 = the cracker FACTORY YARD (a1f.json): close camera, everything built round the factory,
 # the factory is the last build. false = the wide street (a1w.json) above.
 const FACTORY_A1 := true
-const A1F_NAMES := ["Put up the Fence", "Build the Water Tank", "Build the Store Room", "Make the Drying Yard",
-	"Build the Packing Shed", "Open the Tea Stall", "Build the Temple", "Load the Cart", "Hang the Diwali Lights",
+const A1F_NAMES := ["Build the Water Tank", "Build the Store Room", "Make the Drying Yard", "Build the Packing Shed",
+	"Open the Tea Stall", "Build the Temple", "Build the Watchman's Cabin", "Load the Cart", "Light the Diwali Lamps",
 	"Build the Crackers Factory"]
-const A1F_KIND := ["lamp", "house", "house", "stall", "stall", "stall", "house", "stall", "lamp", "house"]
+const A1F_KIND := ["house", "house", "stall", "house", "stall", "house", "house", "stall", "lamp", "house"]
 
 func _a1_tasks(L0: Dictionary) -> Array:
 	var T: Array = L0.tasks.duplicate(true)
@@ -56,6 +56,8 @@ func _load(a: int) -> void:
 		jf = "res://street/pics/a1f.json"
 	elif a == 1 and WIDE_A1:
 		jf = "res://street/pics/a1w.json"
+	if not FileAccess.file_exists(jf):
+		jf = "res://street/pics/a1f.json"   # 5 Dec: old Area 1 picture sets are no longer shipped in the app
 	D = JSON.parse_string(FileAccess.get_file_as_string(jf))
 	for P in D.pics:
 		var c := Control.new()

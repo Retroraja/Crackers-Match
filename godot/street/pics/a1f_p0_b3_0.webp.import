@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lx3po46faj5s"
+uid="uid://b5rx1pwi8rjgb"
 path="res://.godot/imported/a1f_p0_b3_0.webp-7e9b0edde7be6f7e38e56177dc0ad7ad.ctex"
 metadata={
 "vram_texture": false
@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/a1f_p0_b3_0.webp-7e9b0edde7be6f7e38e56177dc0a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
