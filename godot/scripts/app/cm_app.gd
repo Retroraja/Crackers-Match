@@ -279,10 +279,45 @@ func _ready() -> void:
 	title_s.play(not S.get("agreed", false))
 
 var bdy := 0.0   # 1 Dec: board shift on tall phones
+# 7 Dec: full-screen layers (win screen, notifications, out of moves, shop, ...) were clipped to the 844-tall stage,
+# so on tall phones a strip of the window colour showed at the top and bottom. Let every full-screen background
+# box reach far past the screen edges (its colour / gradient just stretches).
+const FULL_EXT := 420.0
+func _full_boxes() -> void:
+	if stage == null:
+		return
+	_full_boxes_in(stage, 0)
+
+func _full_boxes_in(n: Node, depth: int) -> void:
+	for r in n.get_children():
+		if not (r is Control):
+			continue
+		var rc := r as Control
+		if rc.size.x < 380.0 or rc.size.y < 830.0:
+			continue
+		var bx = rc.get_node_or_null("box")
+		if bx != null and bx is CssBox and not bx.has_meta("full"):
+			var b := bx as CssBox
+			if b.size.y >= 830.0 and b.size.x >= 380.0:
+				var p: Node = rc
+				while p != null and p != stage:
+					if p is Control:
+						(p as Control).clip_contents = false
+					p = p.get_parent()
+				var m := -b.position.y
+				var sz: Vector2 = b.pm.get_shader_parameter("size")
+				b.set_meta("full", true)
+				b.pm.set_shader_parameter("size", Vector2(sz.x, sz.y + FULL_EXT * 2.0))
+				b.position.y = -m - FULL_EXT
+				b.size.y = sz.y + FULL_EXT * 2.0 + m * 2.0
+		if depth < 2:
+			_full_boxes_in(rc, depth + 1)
+
 func _fit() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	stage.position = Vector2(0, maxf(0.0, (vs.y - 844.0) / 2.0))
 	_tall_fix(stage, 0)
+	_full_boxes()
 	# 27 Nov: tall phones - the level screen's coins pill and booster boxes sit at the real screen bottom
 	if G and G.node("slots") and G.node("gCoins"):
 		for nd: Control in [G.node("slots"), G.node("gCoins").get_parent()]:
@@ -714,6 +749,8 @@ func open_modal(c: Control, on: bool) -> void:
 		_freeze_game(on)
 	c.visible = on
 	c.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	if on:
+		_full_boxes()   # 7 Dec: layers built later (sheets) also reach the screen edges
 	_board_input()
 
 # 20 Nov: the old still-picture freeze read the screen back (get_image) and hung his wife's Redmi when the
@@ -4716,6 +4753,31 @@ func _dev(a: Dictionary) -> void:
 		open_modal(L_hard.root, false)
 		start(lv)
 		gset(true)
+	elif t == "troclaim":
+		# dev 7 Dec: native trophy claim, screenshots
+		var stt: Dictionary = S.get("stat", {})
+		stt["make_rocket"] = 60
+		stt["star3"] = 12
+		S.stat = stt
+		S.tro = {}
+		home()
+		await get_tree().create_timer(1.2).timeout
+		if L_sh and L_sh.root.visible:
+			close_sheet()
+		home_ui.menu.tab("trophy")
+		await get_tree().create_timer(0.8).timeout
+		get_viewport().get_texture().get_image().save_png("%s-0.png" % a.shots)
+		var vb: Node = home_ui.menu.pages.trophy.find_children("*", "VBoxContainer", true, false)[0]
+		var row: Control = vb.get_child(1)
+		var btn: Control = null
+		for ch in row.get_children():
+			if ch is Control and (ch as Control).size == Vector2(84, 44):
+				btn = ch
+		home_ui.menu._claim(home_ui.menu.TRO[0], row, btn)
+		for k in [0.15, 0.4, 0.7, 1.3]:
+			get_tree().create_timer(k).timeout.connect(func(): get_viewport().get_texture().get_image().save_png("%s-%.2f.png" % [a.shots, k]))
+		await get_tree().create_timer(2.0).timeout
+		get_tree().quit()
 	elif t == "popup":
 		popup("You got", [["art/ui-coin.webp", "+500 coins", "You have 750"], ["crk:b6", "+3 Rocket", "You have 5"]])
 	elif t == "agree":
@@ -5192,6 +5254,22 @@ func sheet(n: String) -> void:
 	var h := minf(658.0, y + 84 + 24)
 	box.position.y = 844 - h
 	resize_box(box, Vector2(390, h))
+	# 7 Dec: tall phones - the sheet's cream panel carries on below the stage to the real screen bottom
+	var ext: ColorRect = box.get_node_or_null("shext")
+	if ext == null:
+		ext = ColorRect.new()
+		ext.name = "shext"
+		ext.color = Color(1.0, 0.973, 0.933)
+		ext.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(ext)
+		box.move_child(ext, 0)
+		var p: Node = box
+		while p != null and p != stage:
+			if p is Control:
+				(p as Control).clip_contents = false
+			p = p.get_parent()
+	ext.position = Vector2(0, h - 4)
+	ext.size = Vector2(390, 420)
 	L_sh.node("sClose").position.y = 14
 	L_sh.node("sTitle").position.y = 22
 	sh_scroll.position = Vector2(18, 68)
@@ -5567,7 +5645,7 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.9"
+const VERSION := "0.9.1"
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
 var _vib_last := 0
@@ -5576,7 +5654,8 @@ func vib(ms: int, amp: float = -1.0) -> void:
 	# 5 Dec: on Android use the phone's own crisp haptic effects (CMAds plugin: Composition / predefined effects)
 	if not bool(S.get("vib", true)):
 		return
-	var kind: String = {6: "swap", 8: "land", 12: "match", 25: "special", 40: "big"}.get(ms, "ui")
+	var kind: String = {6: "swap", 8: "land", 12: "match", 25: "special", 40: "big", 13: "hit", 16: "zip", 17: "ripple",
+		41: "thump"}.get(ms, "ui")
 	var now := Time.get_ticks_msec()
 	if kind != "swap":
 		# the swap slide is exempt from the gap (and never blocks the match that follows)

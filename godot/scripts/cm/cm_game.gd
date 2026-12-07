@@ -976,6 +976,24 @@ func _cell_next_to_special(cells: Array):
 						inside = true
 				if not inside:
 					return z
+	# 7 Dec combo lever a: no special touching -> the matched cell closest (<= 2 away) to a special
+	var bd := 3
+	for r in R:
+		for c in C:
+			var e = b[r][c]
+			if e == null or e.has("ob") or e.get("dead", false) or int(e.get("k", -1)) < 6:
+				continue
+			var inside2 := false
+			for w in cells:
+				if w[0] == r and w[1] == c:
+					inside2 = true
+			if inside2:
+				continue
+			for z in cells:
+				var dd: int = absi(z[0] - r) + absi(z[1] - c)
+				if dd < bd:
+					bd = dd
+					best = z
 	return best
 
 # ------------------------------------------------------------------ a match
@@ -1223,7 +1241,7 @@ func luck(born: Array) -> void:
 				sp.append([r, c])
 	var best = null
 	var bs := 0.0
-	var near := randf() < 0.5
+	var near := randf() < 0.85   # 7 Dec combo lever b: luck specials land next to a special
 	for q in born:
 		var n = b[q[0]][q[1]]
 		if n == null or n.k >= 6 or n.k < 0:
@@ -1241,6 +1259,8 @@ func luck(born: Array) -> void:
 							d = mini(d, absi(a[0] - z[0]) + absi(a[1] - z[1]))
 					if d <= 1:
 						sc += 10
+					elif d == 2:
+						sc += 6
 				if sc > bs:
 					bs = sc
 					best = [q, k]
@@ -1407,6 +1427,8 @@ func act(r: int, c: int, dr: int, dc: int, retry: bool = false) -> void:
 	if not rest(t):
 		if not retry: later(r, c, dr, dc)
 		return
+	if e.k >= 6 or t.k >= 6:
+		buzz.emit(6, 0.1)   # 7 Dec: swapping a special is felt like any swap
 	if e.k >= 6 and t.k >= 6:
 		combo(r, c, r + dr, c + dc)
 		return
@@ -2030,7 +2052,12 @@ func snd(n: String, o: Dictionary = {}) -> void:
 
 # sound.js SFX.special
 func special_sound(k: int) -> void:
-	buzz.emit(25, 0.4)
+	# 7 Dec haptics: rockets = quick zip; bomb / chakra / matchbox feel at their hit (bomb3, fly_chakra, bolt_box);
+	# the rest a firm click as they fire. 16 zip, 13 hit, 41 thump, 17 ripple (cm_app.vib maps these)
+	if k == 6 or k == 15 or k == 16:
+		buzz.emit(16, 0.4)
+	elif k != 8 and k != 10 and k != 14:
+		buzz.emit(13, 0.5)
 	if k == 6 or k == 15 or k == 16:
 		snd("swoosh", {"v": 0.4, "rate": 1.3})
 		snd("rocket", {"v": 0.85})
@@ -2165,6 +2192,7 @@ func bomb3(r: int, c: int) -> void:
 		return t < 0.34, 0.36)
 	at(0.34, func():
 		b[r][c] = null
+		buzz.emit(41, 0.8)
 		snd("atom", {"v": 0.95})
 		pop(x, y, "#FF8A1A", 1.6)
 		ring(x, y, "#FFFFFF", u * 3.6, 10)
@@ -2326,6 +2354,7 @@ func fly_chakra(r: int, c: int) -> void:
 					ring(x1, y1, "#FF2FA8", u * 1.6, 6)
 					pop(x1, y1, "#FF2FA8", 1.4)
 					snd("blast", {"v": 0.75, "rate": 1.1})
+					buzz.emit(13, 0.6)   # 7 Dec: felt when the chakra lands on its target
 					hit(tg[0], tg[1], {"d": 0.0, "pw": 1.4})
 					# landing on gold always breaks the gold under it (18 Nov)
 					var tk := "%d,%d" % [tg[0], tg[1]]
@@ -2423,6 +2452,7 @@ func _near(L: Array, r: int, c: int) -> Array:
 
 # fx26.js Colour Matchbox
 func bolt_box(r: int, c: int, col: int) -> void:
+	buzz.emit(17, 0.6)   # 7 Dec: ripple of ticks ending in a strong click
 	var u = float(U)
 	var e = b[r][c]
 	var x0 = cx(c)
@@ -2488,6 +2518,7 @@ func bolt_box(r: int, c: int, col: int) -> void:
 const KIND := {6: "rocket", 15: "rocket", 16: "rocket", 7: "pot", 8: "chakra", 9: "sky", 10: "bomb", 14: "matchbox"}
 
 func combo(r1: int, c1: int, r2: int, c2: int) -> void:
+	at(0.12, func(): buzz.emit(41, 1.0))   # 7 Dec: the strongest feel (after the swap tick)
 	var a = b[r1][c1]
 	var bb = b[r2][c2]
 	var u = float(U)

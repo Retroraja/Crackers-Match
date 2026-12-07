@@ -280,10 +280,17 @@ const TCOL := ["none", "bronze", "silver", "gold"]
 func _fill_trophy(pg: Control) -> void:
 	_clear(pg)
 	var vb := _scroll(pg, 72)
-	# summary
+	vb.add_child(_tro_summary())
+	for T in TRO:
+		vb.add_child(_tro_row(T))
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(390, 12)
+	vb.add_child(pad)
+
+func _tro_summary() -> Control:
 	var top := Control.new()
+	top.name = "troTop"
 	top.custom_minimum_size = Vector2(390, 108)
-	vb.add_child(top)
 	np("art/menu/card.png", Vector2(16, 0), Vector2(358, 104), 20, top)
 	lbl(top, "Your trophies", Vector2(16, 6), Vector2(358, 24), 16, Color8(20, 47, 96))
 	var cnt := [0, 0, 0, 0]
@@ -298,11 +305,7 @@ func _fill_trophy(pg: Control) -> void:
 		TopBar.pic("art/menu/tro_%s.png" % TCOL[col], Vector2(x, 32), Vector2(40, 44), top)
 		lbl(top, "x%d" % cnt[col], Vector2(x + 42, 36), Vector2(50, 36), 24, Color8(18, 43, 88), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
 	lbl(top, "%d of %d steps" % [steps, TRO.size() * 3], Vector2(16, 78), Vector2(358, 20), 14, Color8(140, 110, 70))
-	for T in TRO:
-		vb.add_child(_tro_row(T))
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(390, 12)
-	vb.add_child(pad)
+	return top
 
 func _tro_row(T: Dictionary) -> Control:
 	var row := Control.new()
@@ -328,7 +331,7 @@ func _tro_row(T: Dictionary) -> Control:
 	elif stat(T.k) >= goal:
 		var b := button(row, "green", "Claim", Rect2(280, 22, 84, 44), 18)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		app.tap(b, func(): _claim(T))
+		app.tap(b, func(): _claim(T, row, b))
 		_pulse(b)
 	else:
 		TopBar.pic("art/menu/tro_%s.png" % TCOL[step + 1], Vector2(298, 6), Vector2(34, 40), row).modulate.a = 0.55
@@ -342,7 +345,12 @@ func _pulse(b: Control) -> void:
 	tw.tween_property(b, "scale", Vector2(1.06, 1.06), 0.45)
 	tw.tween_property(b, "scale", Vector2.ONE, 0.45)
 
-func _claim(T: Dictionary) -> void:
+# 7 Dec: native claim (no popup) - the trophy pops to its new colour right on the row, coins fly to a coin pill,
+# "+N" floats up, coin sounds + a light buzz. Several claims in a row work (no waiting, no list reset).
+var _tro_pill: Control = null
+var _tro_pill_l: Label = null
+var _tro_pill_t := 0
+func _claim(T: Dictionary, row: Control = null, btn: Control = null) -> void:
 	var g := tro_got(T.id)
 	if g >= 3 or stat(T.k) < int(T.g[g]):
 		return
@@ -350,12 +358,98 @@ func _claim(T: Dictionary) -> void:
 	tro[T.id] = g + 1
 	app.S.tro = tro
 	var c: int = T.c[g]
-	app.S.coins = int(app.S.coins) + c
+	var before := int(app.S.coins)
+	app.S.coins = before + c
 	app.save()
-	app.sfx.play("fanfare", 0.4)
-	app.popup("Trophy step done!", [["art/menu/tro_%s.png" % TCOL[g + 1], T.n, "+%d coins" % c]])
-	_fill_trophy(pages.trophy)
 	app.home_ui.refresh_top()
+	if row == null or btn == null or not is_instance_valid(row):
+		_fill_trophy(pages.trophy)
+		return
+	btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw0 := btn.create_tween()
+	tw0.tween_property(btn, "scale", Vector2(0.6, 0.6), 0.12)
+	tw0.parallel().tween_property(btn, "modulate:a", 0.0, 0.12)
+	app.sfx.play("fanfare", 0.35)
+	app.vib(12, 0.25)
+	# the trophy pops in its new colour where the button was
+	var tp := TopBar.pic("art/menu/tro_%s.png" % TCOL[g + 1], Vector2(300, 8), Vector2(42, 48), row)
+	tp.pivot_offset = tp.size / 2
+	tp.scale = Vector2(0.2, 0.2)
+	var tw := tp.create_tween()
+	tw.tween_property(tp, "scale", Vector2(1.35, 1.35), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tp, "scale", Vector2.ONE, 0.16)
+	# "+N" floats up
+	var pl := lbl(row, "+%d" % c, Vector2(270, 40), Vector2(110, 30), 22, Color8(255, 214, 74), 6, Color8(120, 60, 10))
+	var tw2 := pl.create_tween()
+	tw2.tween_property(pl, "position:y", -6.0, 0.7).set_ease(Tween.EASE_OUT)
+	tw2.parallel().tween_property(pl, "modulate:a", 0.0, 0.7).set_delay(0.35)
+	# coins fly to the coin pill at the top of the page, which counts up
+	_tro_coin_pill(before)
+	var src: Vector2 = app._stage_pos(btn)
+	var dst: Vector2 = app._stage_pos(_tro_pill) + Vector2(-34, 0)
+	var n := 6
+	for i in n:
+		var ii := i
+		var im: TextureRect = app._img_node("art/ui-coin.webp", Vector2(30, 30))
+		var sx := src.x + (randf() - 0.5) * 40
+		var sy := src.y + (randf() - 0.5) * 20
+		im.position = Vector2(sx - 15, sy - 15)
+		app.fly_layer.add_child(im)
+		var d := dst - Vector2(sx, sy)
+		app.fly_go(im, [[0.0, Vector2.ZERO, 0.8, 0.0], [0.25, Vector2(0, -26), 1.2, 0.0], [1.0, d, 0.7, 0.0]], 0.55, ii * 0.06, "ease-in",
+			func():
+				if is_instance_valid(im):
+					im.queue_free()
+				app.sfx.coin(ii)
+				_tro_pill_t = int(_tro_pill_t) + int(ceil(float(c) / n))
+				if is_instance_valid(_tro_pill_l):
+					_tro_pill_l.text = TopBar.short(mini(int(app.S.coins), _tro_pill_t))
+				if ii == n - 1 and is_instance_valid(_tro_pill_l):
+					_tro_pill_l.text = TopBar.short(int(app.S.coins))
+					_tro_pill_hide())
+	# swap the row for its new state (and the summary counts) without resetting the list
+	var vb := row.get_parent()
+	get_tree().create_timer(1.0).timeout.connect(func():
+		if not is_instance_valid(row) or not is_instance_valid(vb):
+			return
+		var idx := row.get_index()
+		var nr := _tro_row(T)
+		vb.add_child(nr)
+		vb.move_child(nr, idx)
+		row.queue_free()
+		var old_top := vb.get_node_or_null("troTop")
+		if old_top:
+			var ti := old_top.get_index()
+			var nt := _tro_summary()
+			vb.add_child(nt)
+			vb.move_child(nt, ti)
+			old_top.queue_free()
+			nt.name = "troTop")
+
+func _tro_coin_pill(from: int) -> void:
+	var pg: Control = pages.trophy
+	if not is_instance_valid(_tro_pill):
+		_tro_pill = Control.new()
+		_tro_pill.size = Vector2(118, 40)
+		_tro_pill.position = Vector2(262, 80)
+		_tro_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		np("art/menu/card.png", Vector2.ZERO, Vector2(118, 40), 16, _tro_pill)
+		TopBar.pic("art/ui-coin.webp", Vector2(6, 6), Vector2(28, 28), _tro_pill)
+		_tro_pill_l = lbl(_tro_pill, TopBar.short(from), Vector2(36, 4), Vector2(78, 32), 18, Color8(18, 43, 88), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		pg.add_child(_tro_pill)
+		_tro_pill_t = from
+	_tro_pill.set_meta("hide_at", Time.get_ticks_msec() + 1600)
+	_tro_pill.modulate.a = 1.0
+
+func _tro_pill_hide() -> void:
+	get_tree().create_timer(1.7).timeout.connect(func():
+		if not is_instance_valid(_tro_pill):
+			return
+		if Time.get_ticks_msec() < int(_tro_pill.get_meta("hide_at", 0)):
+			return
+		var t := _tro_pill.create_tween()
+		t.tween_property(_tro_pill, "modulate:a", 0.0, 0.3)
+		t.tween_callback(_tro_pill.queue_free))
 
 # ---------------------------------------------------------------- Lucky Wheel
 const PRIZES := [

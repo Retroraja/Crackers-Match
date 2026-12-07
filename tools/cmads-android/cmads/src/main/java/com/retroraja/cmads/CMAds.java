@@ -145,6 +145,23 @@ public class CMAds extends GodotPlugin {
                         c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f);
                         c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 40);
                         break;
+                    // 7 Dec: special hits
+                    case "hit": c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f); break;
+                    case "zip":
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.45f);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.7f, 30);
+                        break;
+                    case "ripple":
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f, 55);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 55);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 60);
+                        break;
+                    case "thump":
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.8f, 20);
+                        c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 40);
+                        break;
                     default: c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f); break;
                 }
                 v.vibrate(c.compose());
@@ -154,7 +171,8 @@ public class CMAds extends GodotPlugin {
                 int fx;
                 switch (kind) {
                     case "land": case "ui": fx = VibrationEffect.EFFECT_TICK; break;
-                    case "big": fx = VibrationEffect.EFFECT_HEAVY_CLICK; break;
+                    case "big": case "thump": case "ripple": fx = VibrationEffect.EFFECT_HEAVY_CLICK; break;
+                    case "zip": fx = VibrationEffect.EFFECT_DOUBLE_CLICK; break;
                     default: fx = VibrationEffect.EFFECT_CLICK; break;
                 }
                 v.vibrate(VibrationEffect.createPredefined(fx));
@@ -165,8 +183,10 @@ public class CMAds extends GodotPlugin {
                     // soft ramp ~100 ms (old phones)
                     v.vibrate(VibrationEffect.createWaveform(new long[]{0, 30, 30, 40}, new int[]{0, 25, 45, 80}, -1));
                 } else {
-                    int ms = kind.equals("big") ? 40 : (kind.equals("special") ? 25 : (kind.equals("match") ? 14 : 8));
-                    int amp = kind.equals("big") ? 200 : (kind.equals("special") ? 140 : (kind.equals("match") ? 90 : 50));
+                    boolean heavy = kind.equals("big") || kind.equals("thump") || kind.equals("ripple");
+                    boolean mid = kind.equals("special") || kind.equals("hit") || kind.equals("zip");
+                    int ms = heavy ? 45 : (mid ? 25 : (kind.equals("match") ? 14 : 8));
+                    int amp = heavy ? 230 : (mid ? 160 : (kind.equals("match") ? 90 : 50));
                     v.vibrate(VibrationEffect.createOneShot(ms, amp));
                 }
                 return;
