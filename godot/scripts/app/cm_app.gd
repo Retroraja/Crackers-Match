@@ -6,7 +6,7 @@ extends Node2D
 
 const LAY := preload("res://scripts/ui/weblayout.gd")
 # 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
-const RELEASE := false
+const RELEASE := true
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
@@ -5567,7 +5567,7 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.8"
+const VERSION := "0.9"
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
 var _vib_last := 0
