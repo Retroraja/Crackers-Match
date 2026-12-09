@@ -299,6 +299,7 @@ static func all() -> Array:
 	L[40].intro = L[40].get("intro", []) + ["top"]
 	# Area 4 GHILLI Delivery Hub, levels 81-100
 	L.append_array(area4())
+	# 9 Dec: Area 5 MERSAL Crackers, Madurai, levels 101-130 (appended after the 1-100 passes below)
 	# Blast X (item 12): an extra goal on about 1 level in 5 (4, 9, 14 ... 99), never instead of a goal
 	for lv in range(4, 101, 5):
 		var o: Dictionary = L[lv - 1]
@@ -316,6 +317,11 @@ static func all() -> Array:
 	var pairs := ["14", "12", "34", "13", "24"]
 	for i in range(4, L.size(), 5):
 		_start_pair(L[i], pairs[(i / 5) % pairs.size()])
+	var A5 := area5()
+	for i in A5.size():
+		if i % 5 == 4 and i != 29:
+			_start_pair(A5[i], pairs[(i / 5) % pairs.size()])
+	L.append_array(A5)
 	return L
 
 static func _start_pair(o: Dictionary, pr: String) -> void:
@@ -423,4 +429,73 @@ static func area4() -> Array:
 		 "rows": ["###..###", "##....##", "#......#", "pppppppp", "pppppppp", "gggggggg", "pxxxxxxx", "XXXXXXXX", "gggggggg"]},
 		{"name": "Madurai Calling", "moves": 24, "colors": C4, "luck": 0.0, "ltype": "s",
 		 "rows": ["........", "........", "dddddddd", "ddd##ddd", "dX####Xd", "XX####XX", "gXX##XXg", "gggggggg", "XXXXXXXX"]},
+	]
+
+# 9 Dec: Area 5 MERSAL Crackers, Madurai, levels 101-130 (claude/plan-area5-shops-8dec.md). New items:
+# 103 jasmine basket (J drops jasmine j), 107 kuthu vilakku (l), 112 shop shutter (h), 117 temple elephant (E 2x2),
+# 122 pushcart belt (conv rows), 127 smoke (z). 101 starts with a Mayil Matchbox (5). Hard 105-125, super hard 130.
+static func area5() -> Array:
+	var C4 := [0, 1, 2, 5]
+	var C3 := [0, 1, 2]
+	return [
+		{"name": "Madurai Morning", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["mayil"],
+		 "rows": ["........", "........", "........", "...5....", "........", "pp....pp", "pppccppp", "gggccggg", "gggggggg"]},
+		{"name": "Flower Street", "moves": 23, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "b......b", "bb....bb", "bbbccbbb", "xxxccxxx", "gggggggg"]},
+		{"name": "Jasmine Basket", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["jas"], "jas_n": 10,
+		 "rows": ["........", "........", "J......J", "........", "........", "c......c", "cc....cc", "cccggccc", "gggggggg"]},
+		{"name": "Malli Poo Stall", "moves": 23, "colors": C4, "luck": 0.0, "jas_n": 12,
+		 "rows": ["........", "...JJ...", "........", "........", "e......e", "ee....ee", "eeeggeee", "xxxggxxx", "########"]},
+		{"name": "Temple Crowd", "moves": 27, "colors": C4, "luck": 0.0, "ltype": "h", "jas_n": 14,
+		 "rows": ["J......J", "........", "........", "........", "nn....nn", "nnn..nnn", "XXXggXXX", "xxxggxxx", "gggggggg"]},
+		{"name": "Konar Mess", "moves": 22, "colors": C3, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "ff....ff", "ffwwwwff", "ffwggwff", "gggggggg", "gggggggg"]},
+		{"name": "Lamp Lighting", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["lamp"],
+		 "rows": ["........", "........", "........", "........", "l......l", "cc....cc", "cccllccc", "gggggggg", "gggggggg"]},
+		{"name": "Brass Street", "moves": 23, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "........", "...l....", "........", "pl....lp", "ppp..ppp", "xxxggxxx", "gggggggg"]},
+		{"name": "Evening Pooja", "moves": 23, "colors": C4, "luck": 0.0, "jas_n": 10,
+		 "rows": ["J.......", "........", "........", "........", "dd....dd", "ddl..ldd", "dddggddd", "gggggggg", "########"]},
+		{"name": "Chithirai Festival", "moves": 29, "colors": C4, "luck": 0.0, "ltype": "h",
+		 "rows": ["........", "........", "........", "........", "ll....ll", "mm....mm", "mmmggmmm", "XXXggXXX", "gggggggg"]},
+		{"name": "Silk Saree Shop", "moves": 22, "colors": C3, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "ss....ss", "sss..sss", "ggg..ggg", "xxxxxxxx", "gggggggg"]},
+		{"name": "Shutter Street", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["shut"],
+		 "rows": ["........", "........", "..hhhh..", "........", "........", "c......c", "cc....cc", "ccggggcc", "gggggggg"]},
+		{"name": "Market Hours", "moves": 23, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "hh....hh", "........", "........", "bb....bb", "bbbppbbb", "xxxggxxx", "gggggggg"]},
+		{"name": "Closing Time", "moves": 24, "colors": C4, "luck": 0.0, "jas_n": 10,
+		 "rows": ["J......J", "........", "...hh...", "...hh...", "........", "ee....ee", "eeeggeee", "gggggggg", "########"]},
+		{"name": "Night Bazaar", "moves": 25, "colors": C4, "luck": 0.0, "ltype": "h",
+		 "rows": ["........", "........", "h......h", "h......h", "l......l", "nn....nn", "nnnggnnn", "XXXXXXXX", "gggggggg"]},
+		{"name": "Jigarthanda", "moves": 22, "colors": C3, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "ff....ff", "fff..fff", "ggg..ggg", "xxxggxxx", "gggggggg"]},
+		{"name": "Temple Elephant", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["eleph"],
+		 "rows": ["........", "........", "........", "........", "........", "Ek....Ek", "kk....kk", "cccggccc", "gggggggg"]},
+		{"name": "Elephant Walk", "moves": 23, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "Ek....pp", "kk....pp", "pppggEkp", "gggggkkg", "gggggggg"]},
+		{"name": "Banana Market", "moves": 24, "colors": C4, "luck": 0.0, "jas_n": 10,
+		 "rows": ["J......J", "........", "........", "........", "........", "Ek....Ek", "kk....kk", "xxxggxxx", "########"]},
+		{"name": "Meenakshi Gate", "moves": 26, "colors": C4, "luck": 0.0, "ltype": "h",
+		 "rows": ["........", "........", "........", "........", "ll....ll", "Ek....Ek", "kkmmmmkk", "XXXggXXX", "gggggggg"]},
+		{"name": "Sweet Corner", "moves": 22, "colors": C3, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "dd....dd", "ddd..ddd", "dddggddd", "gggggggg", "gggggggg"]},
+		{"name": "Pushcart Belt", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["conv"], "conv": [4],
+		 "rows": ["........", "........", "........", "........", "........", "c......c", "cc....cc", "cccggccc", "gggggggg"]},
+		{"name": "Rolling Carts", "moves": 23, "colors": C4, "luck": 0.0, "conv": [2, 5],
+		 "rows": ["........", "........", "........", "........", "........", "........", "bb....bb", "bbbggbbb", "xxxxxxxx"]},
+		{"name": "Busy Belts", "moves": 24, "colors": C4, "luck": 0.0, "conv": [3], "jas_n": 10,
+		 "rows": ["J......J", "........", "........", "........", "........", "ee....ee", "eeeggeee", "gggggggg", "########"]},
+		{"name": "Masi Street Rush", "moves": 25, "colors": C4, "luck": 0.0, "ltype": "h", "conv": [2],
+		 "rows": ["........", "........", "........", "h......h", "l......l", "nn....nn", "nnnggnnn", "XXXggXXX", "gggggggg"]},
+		{"name": "Kolam Square", "moves": 22, "colors": C3, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "gg....gg", "gpp..ppg", "gpp..ppg", "gggggggg", "gggggggg"]},
+		{"name": "Smoke Alert", "moves": 24, "colors": C4, "luck": 0.0, "intro": ["smoke"],
+		 "rows": ["........", "........", "........", "........", "........", "z......z", "zz....zz", "cccggccc", "gggggggg"]},
+		{"name": "Smoky Kitchen", "moves": 23, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "zz....zz", "z......z", "ffffffff", "xxxggxxx", "gggggggg"]},
+		{"name": "Fire Watch", "moves": 24, "colors": C4, "luck": 0.0,
+		 "rows": ["........", "........", "........", "........", "l......l", "zz....zz", "zzzllzzz", "XXXggXXX", "gggggggg"]},
+		{"name": "Grand Opening", "moves": 28, "colors": C4, "luck": 0.0, "ltype": "s", "conv": [2], "jas_n": 8,
+		 "rows": ["J......J", "........", "........", "h......h", "l......l", "Ek....Ek", "kkzzzzkk", "XXXggXXX", "gggggggg"]},
 	]

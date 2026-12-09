@@ -26,10 +26,16 @@ const ID := {"rocket": 6, "flowerpot": 7, "chakra": 8, "skyshot": 9, "atom": 10,
 const OT := {"coin": {"hp": 1, "k": "b"}, "crate": {"hp": 1, "k": "b"}, "steel": {"hp": 2, "k": "b"}, "gold": {"hp": 1, "k": "f"}, "hole": {"hp": 999, "k": "b"}, "big": {"hp": 999, "k": "b"},
 	# 18 Nov breakables (approved preview v3.1): 1 cell each, stay in place like a crate
 	"pot": {"hp": 1, "k": "b"}, "soda": {"hp": 1, "k": "b"}, "coco": {"hp": 2, "k": "b"}, "match": {"hp": 3, "k": "b"},
-	"news": {"hp": 2, "k": "b"}, "bangle": {"hp": 1, "k": "b"}, "gift": {"hp": 2, "k": "b"}, "dstack": {"hp": 1, "k": "b"}}
-const FIX := {"big": 1, "crate": 1, "steel": 1, "hole": 1, "pot": 1, "soda": 1, "coco": 1, "match": 1, "news": 1, "bangle": 1, "gift": 1, "dstack": 1}
-# map letters for the breakables (levels.gd rows)
-const BRK_CH := {"p": "pot", "s": "soda", "n": "coco", "m": "match", "e": "news", "b": "bangle", "f": "gift", "d": "dstack"}
+	"news": {"hp": 2, "k": "b"}, "bangle": {"hp": 1, "k": "b"}, "gift": {"hp": 2, "k": "b"}, "dstack": {"hp": 1, "k": "b"},
+	# 9 Dec Area 5: smoke (spreads), jasmine (dropped by the basket), kuthu vilakku (5 wicks), basket + shutter (never break)
+	"smoke": {"hp": 1, "k": "b"}, "jas": {"hp": 1, "k": "b"}, "lamp": {"hp": 5, "k": "b"}, "basket": {"hp": 999, "k": "b"}, "shut": {"hp": 999, "k": "b"}}
+const FIX := {"big": 1, "crate": 1, "steel": 1, "hole": 1, "pot": 1, "soda": 1, "coco": 1, "match": 1, "news": 1, "bangle": 1, "gift": 1, "dstack": 1,
+	"smoke": 1, "jas": 1, "lamp": 1, "basket": 1, "shut": 1}
+# map letters for the breakables (levels.gd rows); 9 Dec Area 5: z smoke, j jasmine, l lamp, J basket, h shutter cell,
+# E elephant (2x2, top-left; the other 3 cells are k), conveyor rows come from the level's "conv" list
+const BRK_CH := {"p": "pot", "s": "soda", "n": "coco", "m": "match", "e": "news", "b": "bangle", "f": "gift", "d": "dstack",
+	"z": "smoke", "j": "jas", "l": "lamp"}
+const NO_GOAL := {"basket": 1, "shut": 1}
 const GRAV := 1200.0   # web 1500; 20% slower fall (Rajarajan, 17 Nov)
 const VMAX := 432.0    # web 540
 const SWAP := 0.13
@@ -66,6 +72,14 @@ var score := 0
 var goal := {}
 var fl := {}
 var moved := false
+# 9 Dec Area 5 items
+var shut_cells: Array = []
+var shut_closed := false
+var shut_turn := 0
+var shut_anim := 0.0
+var a5_turn := 0
+var jas_made := 0
+var smoke_cut := false
 var dirty := false
 var pq = null
 var arm = null
@@ -170,7 +184,7 @@ static func make_level(o: Dictionary, idx: int) -> Dictionary:
 	var hide: Array = []
 	var pre: Array = []
 	var toys: Array = []
-	var SPK := {"1": 6, "2": 10, "3": 14, "4": 8}
+	var SPK := {"1": 6, "2": 10, "3": 14, "4": 8, "5": 20}   # 9 Dec: 5 = Mayil Matchbox
 	for r in rows.size():
 		var row: String = rows[r]
 		var sh := ""
@@ -189,6 +203,9 @@ static func make_level(o: Dictionary, idx: int) -> Dictionary:
 			elif BRK_CH.has(ch): _add(ob, BRK_CH[ch], r, c)
 			elif ch == "o": hide.append([r, c])
 			elif ch == "K": big.append({"t": "cab", "r": r, "c": c, "w": 2, "h": 2, "n": 6, "v": ""})
+			elif ch == "E": big.append({"t": "eleph", "r": r, "c": c, "w": 2, "h": 2, "n": 4, "v": ""})
+			elif ch == "J": _add(ob, "basket", r, c)
+			elif ch == "h": _add(ob, "shut", r, c)
 			elif CAB_V.has(ch): big.append({"t": "cab", "r": r, "c": c, "w": 2, "h": 2, "n": 6, "v": CAB_V[ch]})
 			elif SPK.has(ch): pre.append([r, c, SPK[ch]])
 			elif ch == "v": toys.append([r, c, "bag"])     # 25 Nov: potli bag (bring down)
@@ -198,16 +215,26 @@ static func make_level(o: Dictionary, idx: int) -> Dictionary:
 		"pre": pre, "luck": o.get("luck", 0.0), "teach": o.get("teach", null), "idx": idx, "combo": o.get("combo", null),
 		"intro": o.get("intro", []), "ltype": o.get("ltype", "n"), "reward": o.get("reward", null),
 		"diyas": 2 if o.get("ltype", "n") == "h" else (3 if o.get("ltype", "n") == "s" else 1),
-		"toys": toys, "portal": o.get("portal", [])}
+		"toys": toys, "portal": o.get("portal", []), "conv": o.get("conv", []), "jas_n": int(o.get("jas_n", 0))}
 	for k in o.get("goal", {}):
 		L.goal[k] = o.goal[k]
 	# 18 Nov: each cabinet kind is its own goal (bottles / cups / kaapi / sweets) with its own icon
 	for bb in big:
 		var gk: String = "cab" if String(bb.get("v", "")) == "" else "cab_" + String(bb.v)
+		if bb.t == "eleph":
+			gk = "eleph"
+			bb["gk"] = gk
+			L.goal[gk] = L.goal.get(gk, 0) + 1     # 9 Dec: the goal is the number of elephants fed
+			continue
 		bb["gk"] = gk
 		L.goal[gk] = L.goal.get(gk, 0) + bb.n
 	for k in ob:
+		if NO_GOAL.has(k):
+			continue
 		L.goal[k] = ob[k].size()
+	# 9 Dec jasmine: collect jas_n in total (the basket drops more until that many have been made)
+	if ob.has("basket"):
+		L.goal["jas"] = maxi(int(o.get("jas_n", 12)), ob.get("jas", []).size())
 	# 25 Nov bring down: the goal is how many reach the bottom (more drop in from the top until it is done)
 	for t in toys:
 		if not L.goal.has(t[2]):
@@ -345,15 +372,28 @@ func fresh() -> void:
 		if not ((not find().is_empty()) or not has_move()) or t >= 60:
 			break
 	stamp()
+	shut_cells = []
+	shut_closed = false
+	shut_turn = 0
+	a5_turn = 0
+	jas_made = 0
+	smoke_cut = false
 	for tt in lv.ob:
 		for p in lv.ob[tt]:
 			var e = at2(p[0], p[1])
 			if e == null:
 				continue
+			if tt == "shut":
+				shut_cells.append([p[0], p[1]])
+				continue
+			if tt == "jas":
+				jas_made += 1
 			if OT[tt].k == "f":
 				fl["%d,%d" % [p[0], p[1]]] = {"t": tt, "hp": OT[tt].hp}
 			else:
 				e.ob = {"t": tt, "hp": OT[tt].hp, "sq": 0.0, "fl": 0.0}
+				if tt == "basket":
+					e.k = -1
 	var q := 0
 	while not has_move() and q < 30:
 		q += 1
@@ -369,6 +409,8 @@ func fresh() -> void:
 	# fx.js fresh1: big obstacles over several cells
 	for d in lv.big:
 		var BB := {"t": d.t, "gk": d.get("gk", d.t), "v": d.get("v", ""), "r": d.r, "c": d.c, "w": d.w, "h": d.h, "n": d.n, "max": d.n, "sq": 0.0, "safe": 0.0, "door": 1, "done": {}, "hits": 0, "cracks": []}
+		if d.t == "eleph":
+			BB.door = 0
 		for r in range(d.r, d.r + d.h):
 			for c in range(d.c, d.c + d.w):
 				var e = at2(r, c)
@@ -393,6 +435,8 @@ func fresh() -> void:
 		if e != null and not e.has("ob"):
 			_make_toy(e, p[2])
 			on_board[p[2]] = on_board.get(p[2], 0) + 1
+	if lv.ob.has("basket"):
+		at(0.9, func(): _basket_drop(2))
 	toy_kind = ""
 	for tk in on_board:
 		toy_kind = tk
@@ -704,6 +748,8 @@ func sync() -> void:
 	for k in fl:
 		n[fl[k].t] = n.get(fl[k].t, 0) + 1
 	for t in OT:
+		if t == "jas":
+			continue
 		if goal.has(t) and goal[t] != n[t]:
 			goal[t] = n[t]
 			ch = true
@@ -849,10 +895,13 @@ func hit_ob(e: Dictionary, p: Array, blast_: bool) -> void:
 		return
 	var o: Dictionary = e.ob
 	var t: String = o.t
-	if t == "hole":
+	if t == "hole" or t == "basket" or t == "shut":
 		return
 	if t == "big":
-		hit_big(o.B, blast_)
+		if o.B.t == "eleph":
+			_eleph_hit(o.B, p, blast_)
+		else:
+			hit_big(o.B, blast_)
 		return
 	if e.get("safe", 0.0) > clock or o.get("dying", false):
 		return
@@ -908,7 +957,8 @@ func _ob_gone(e: Dictionary, p: Array) -> void:
 # one hit on a breakable: its own sound and effect (CMBrk); cracks / flames play before the cell is free
 const BRK_SND := {"pot": ["ob_pot", "ob_pot"], "soda": ["ob_soda", "ob_soda"], "coco": ["ob_coco_knock", "ob_coco_split"],
 	"match": ["ob_match_flick", "ob_match_spark"], "news": ["ob_news_loose", "ob_news_burst"], "bangle": ["ob_bangle", "ob_bangle"],
-	"gift": ["ob_gift_tear", "ob_gift_open"], "dstack": ["ob_diya", "ob_diya"]}
+	"gift": ["ob_gift_tear", "ob_gift_open"], "dstack": ["ob_diya", "ob_diya"],
+	"smoke": ["ob_news_loose", "ob_news_loose"], "jas": ["ob_gift_tear", "ob_gift_tear"], "lamp": ["ob_match_flick", "ob_match_spark"]}   # 9 Dec Area 5
 func _hit_brk(e: Dictionary, p: Array, blast_: bool) -> void:
 	var o: Dictionary = e.ob
 	var t: String = o.t
@@ -926,6 +976,14 @@ func _hit_brk(e: Dictionary, p: Array, blast_: bool) -> void:
 	if blast_ and src != null:
 		brk.boom(x, y, U * 0.98)
 	var d: float = brk.hit(t, o.hp, x, y, U * 0.98, src)
+	if dead and t == "smoke":
+		smoke_cut = true
+	if dead and t == "jas":
+		count("jas", p[0], p[1])
+	if dead and t == "lamp":
+		var rr: int = p[0]
+		var cc: int = p[1]
+		at(d + 0.12, func(): _fire_cross(rr, cc))
 	if dead:
 		if d > 0.0:
 			o.dying = true
@@ -1505,6 +1563,8 @@ func on_done() -> void:
 		return
 	if moved:
 		moved = false
+		if not over and _turn_end():
+			return
 		if left() == 0:
 			over = true
 			busy = true
@@ -1742,6 +1802,7 @@ func _draw2() -> void:
 	_anim = gold_node != null
 	_last_dim = dim
 	_gold_carpet(u)
+	_draw_belts(u)
 	for pass_i in 2:
 		for r in range(R - 1, -1, -1):
 			for k in C:
@@ -1773,6 +1834,7 @@ func _draw2() -> void:
 				_draw_over(e, px, py, sz)
 				if e.get("dead", false):
 					fill_rr(px + 3, py + 3, sz - 6, sz - 6, 11, Color(1, 1, 1, 0.62))
+	_draw_shutters(u)
 	_draw_hl(u)
 	if dim > 0.01:
 		fill_rr(OX - 9, OY - 9, u * C + 18, u * R + 18, 22, Color(30 / 255.0, 20 / 255.0, 70 / 255.0, dim))
@@ -1892,8 +1954,17 @@ func _draw_over(e: Dictionary, x: float, y: float, s: float) -> void:
 	var t: String = o.t
 	if t == "big":
 		if o.anchor:
-			_draw_cab(o.B, x, y, s)
+			if o.B.t == "eleph":
+				_draw_eleph(o.B, x, y, s)
+			else:
+				_draw_cab(o.B, x, y, s)
 		return
+	if t == "basket":
+		if brk != null:
+			CMBrk.draw_ob(self, brk.TX.basket, x + s / 2, y + s / 2, s)
+		return
+	if t == "shut":
+		return   # drawn by _draw_shutters over the whole board
 	if t == "hole":
 		var p := rr_poly(x + 1, y + 1, s - 2, s - 2, 8)
 		var cols := PackedColorArray()
@@ -2232,7 +2303,7 @@ func is_goal_cell(r: int, c: int) -> bool:
 	if e == null or e.get("dead", false) or e.get("diya", false):
 		return false
 	if e.has("ob"):
-		return not e.ob.get("dying", false) and e.ob.t != "hole"
+		return not e.ob.get("dying", false) and e.ob.t != "hole" and e.ob.t != "basket" and e.ob.t != "shut"
 	# 18 Nov: gold floor under a cracker is a goal tile too (the Chakra must always land on a goal)
 	if fl.has("%d,%d" % [r, c]):
 		return true
@@ -2541,6 +2612,350 @@ func bolt_box(r: int, c: int, col: int, col2: int = -1) -> void:
 			pop(x0, y0, "#FFD24A", 1.4))
 	finish(T0 + 0.5)
 
+
+# ================================================================== 9 Dec: AREA 5 ITEMS
+# Turn end (once per move, after every cascade is done): smoke spreads if none was cleared, baskets drop jasmine,
+# conveyor rows slide one step, shutters open / close every 2 moves. Returns true if something started moving
+# (on_done runs again by itself when the board settles).
+func _turn_end() -> bool:
+	a5_turn += 1
+	var started := false
+	if _smoke_spread():
+		started = true
+	if lv.ob.has("basket") and a5_turn % 2 == 0:
+		if _basket_drop(1):
+			started = true
+	if not lv.get("conv", []).is_empty():
+		if _conv_shift():
+			started = true
+	if not shut_cells.is_empty():
+		shut_turn += 1
+		if shut_turn % 2 == 0:
+			_shut_toggle()
+			started = true
+	smoke_cut = false
+	return started
+
+# ---- smoke: if no smoke was cleared this move, it spreads to one cracker next to it
+func _smoke_spread() -> bool:
+	if smoke_cut or goal.get("smoke", 0) <= 0:
+		return false
+	var cand: Array = []
+	var n := 0
+	for r in R:
+		for c in C:
+			var e = at2(r, c)
+			if e == null or not e.has("ob") or e.ob.t != "smoke" or e.ob.get("dying", false):
+				continue
+			n += 1
+			for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				var f = at2(r + d[0], c + d[1])
+				if f != null and not f.has("ob") and f.k >= 0 and f.k < 6 and rest(f) and not _is_shut_cell(r + d[0], c + d[1]):
+					cand.append([r + d[0], c + d[1], r, c])
+	if n == 0 or n >= 24 or cand.is_empty():
+		return false
+	var p: Array = cand[randi() % cand.size()]
+	var e = b[p[0]][p[1]]
+	e.ob = {"t": "smoke", "hp": 1, "sq": 1.0, "fl": 0.0}
+	var x0 := cx(p[3])
+	var y0 := cy(p[2])
+	var x1 := cx(p[1])
+	var y1 := cy(p[0])
+	snd("swoosh", {"v": 0.35, "rate": 0.6})
+	for i in 5:
+		var t: float = (i + 1) / 5.0
+		at(i * 0.05, func(): puff(lerpf(x0, x1, t), lerpf(y0, y1, t), "#B8B6C8", rnd(10, 16)))
+	obj(func(t, dt):
+		return t < 0.35, 0.4)
+	sync()
+	return true
+
+# ---- jasmine basket: drops jasmine onto crackers near it (below first), until the level's total is made
+func _basket_drop(n: int) -> bool:
+	var need: int = int(lv.goal.get("jas", 0)) - jas_made
+	if need <= 0:
+		return false
+	var did := false
+	var baskets: Array = []
+	for r in R:
+		for c in C:
+			var e = at2(r, c)
+			if e != null and e.has("ob") and e.ob.t == "basket":
+				baskets.append([r, c])
+	if baskets.is_empty():
+		return false
+	for q in mini(n, need):
+		var bk: Array = baskets[q % baskets.size()]
+		var cand: Array = []
+		for dr in range(-2, 4):
+			for dc in range(-2, 3):
+				var r: int = bk[0] + dr
+				var c: int = bk[1] + dc
+				var e = at2(r, c)
+				if e == null or e.has("ob") or e.k < 0 or e.k >= 6 or not rest(e) or _is_shut_cell(r, c):
+					continue
+				cand.append([absi(dr - 1) + absi(dc) + randf() * 1.5, r, c])
+		if cand.is_empty():
+			continue
+		cand.sort()
+		var tr: int = cand[0][1]
+		var tc: int = cand[0][2]
+		var tgt = b[tr][tc]
+		tgt.ob = {"t": "jas", "hp": 1, "sq": 0.0, "fl": 0.0, "dying": true}   # hidden until the flower lands
+		jas_made += 1
+		did = true
+		var x0 := cx(bk[1])
+		var y0 := cy(bk[0])
+		var x1 := cx(tc)
+		var y1 := cy(tr)
+		var dl: float = q * 0.15
+		snd("swoosh", {"v": 0.3, "rate": 1.5})
+		obj(func(t, dt):
+			var f := clampf((t - dl) / 0.45, 0.0, 1.0)
+			if f <= 0.0:
+				return true
+			var x := lerpf(x0, x1, f)
+			var y := lerpf(y0, y1, f) - sin(f * PI) * U * 1.2
+			var sz: float = U * (0.7 + 0.3 * f) * 1.3
+			draw_texture_rect(brk.TX.jas_1, Rect2(x - sz / 2, y - sz / 2, sz, sz), false)
+			if f >= 1.0:
+				if tgt.has("ob") and tgt.ob.t == "jas":
+					tgt.ob.erase("dying")
+					tgt.ob.sq = 1.0
+				spark2(x1, y1, 10, ["#FFFFFF", "#F4FFF6", "#7CCB6E"], 160)
+				return false
+			return true, dl + 0.5)
+	return did
+
+# ---- conveyor: each conveyor row slides one step to the right (the last cracker comes round to the start)
+func _conv_shift() -> bool:
+	var moved_any := false
+	for r in lv.get("conv", []):
+		var cols: Array = []
+		for c in C:
+			var e = at2(r, c)
+			if e != null and not hole(r, c) and not (e.has("ob") and FIX.has(e.ob.t)):
+				cols.append(c)
+		if cols.size() < 2:
+			continue
+		var vals: Array = []
+		for c in cols:
+			vals.append(b[r][c])
+		var last = vals.pop_back()
+		vals.push_front(last)
+		for i in cols.size():
+			b[r][cols[i]] = vals[i]
+			var e = vals[i]
+			var prev_c: int = cols[(i - 1 + cols.size()) % cols.size()]
+			e.sx = float(prev_c - cols[i]) if i > 0 else -1.0
+			e.sx0 = e.sx
+			e.conv = true
+		moved_any = true
+	if not moved_any:
+		return false
+	snd("swoosh", {"v": 0.35, "rate": 0.9})
+	obj(func(t, dt):
+		var f := minf(t / 0.28, 1.0)
+		var ease := f * f * (3.0 - 2.0 * f)
+		for r in lv.get("conv", []):
+			for c in C:
+				var e = at2(r, c)
+				if e != null and e.get("conv", false):
+					if f >= 1.0:
+						e.sx = 0.0
+						e.erase("conv")
+						e.erase("sx0")
+					else:
+						e.sx = e.sx0 * (1.0 - ease)
+		return f < 1.0, 0.3)
+	return true
+
+func _draw_belts(u: float) -> void:
+	var rows: Array = lv.get("conv", [])
+	if rows.is_empty():
+		return
+	_anim = true
+	for r in rows:
+		var y: float = OY + r * u
+		var x0 := OX
+		var w := u * C
+		fill_rr(x0 - 4, y + 1, w + 8, u - 2, 10, Color("#2B2A33"))
+		stroke_rr(x0 - 4, y + 1, w + 8, u - 2, 10, Color("#8E8AA0"), 2.0)
+		var off := fmod(clock * u * 0.6, u * 0.5)
+		var i := -1
+		while true:
+			var ax: float = x0 + i * u * 0.5 + off
+			if ax > x0 + w:
+				break
+			if ax > x0 - 2:
+				var cyy := y + u / 2
+				draw_polyline(PackedVector2Array([Vector2(ax - 5, cyy - 8), Vector2(ax + 3, cyy), Vector2(ax - 5, cyy + 8)]), Color(1, 0.85, 0.35, 0.35), 3.0, true)
+			i += 1
+
+# ---- shop shutter: open 2 moves, closed 2 moves. Closed = the cell is locked (can't move, match or be hit).
+func _is_shut_cell(r: int, c: int) -> bool:
+	for p in shut_cells:
+		if p[0] == r and p[1] == c:
+			return true
+	return false
+
+func _shut_toggle() -> void:
+	shut_closed = not shut_closed
+	snd("ob_crate_hit", {"v": 0.7, "rate": 0.7})
+	snd("swoosh", {"v": 0.4, "rate": 0.6 if shut_closed else 0.9})
+	buzz.emit(13, 0.4)
+	for p in shut_cells:
+		var e = at2(p[0], p[1])
+		if e == null:
+			continue
+		if shut_closed:
+			if not e.has("ob") and not e.get("dead", false):
+				e.ob = {"t": "shut", "hp": 999, "sq": 0.0, "fl": 0.0}
+		elif e.has("ob") and e.ob.t == "shut":
+			e.erase("ob")
+	var from := shut_anim
+	var to := 1.0 if shut_closed else 0.0
+	obj(func(t, dt):
+		var f := minf(t / 0.3, 1.0)
+		shut_anim = lerpf(from, to, f * f * (3.0 - 2.0 * f))
+		return f < 1.0, 0.32)
+
+func _draw_shutters(u: float) -> void:
+	if shut_cells.is_empty() or brk == null:
+		return
+	for p in shut_cells:
+		var x: float = OX + p[1] * u
+		var y: float = OY + p[0] * u
+		if shut_anim > 0.01:
+			var hgt := u * shut_anim
+			draw_texture_rect_region(brk.TX.shut_c, Rect2(x - 1, y - 1, u + 2, hgt + 2), Rect2(0, 312 * (1.0 - shut_anim), 312, 312 * shut_anim))
+		draw_texture_rect(brk.TX.shut_o, Rect2(x - 2, y - u * 0.12, u + 4, u + 4), false)
+
+# ---- kuthu vilakku: the lit lamp blazes and sends fire along its row and column
+func _fire_cross(r: int, c: int) -> void:
+	buzz.emit(41, 0.8)
+	snd("rocket", {"v": 0.7, "rate": 0.9})
+	snd("blast", {"v": 0.5})
+	flash = maxf(flash, 0.3)
+	var x0 := cx(c)
+	var y0 := cy(r)
+	ring(x0, y0, "#FFC850", U * 2.5, 9)
+	for d in [[0, 1], [0, -1], [1, 0], [-1, 0]]:
+		var st := {"x": x0, "y": y0, "hit": {}}
+		var dr: int = d[0]
+		var dc: int = d[1]
+		obj(func(t, dt):
+			st.x += dc * 620.0 * dt
+			st.y += dr * 620.0 * dt
+			draw_circle(Vector2(st.x, st.y), U * 0.42, Color(1.0, 0.55, 0.1, 0.45))
+			draw_circle(Vector2(st.x, st.y), U * 0.28, Color(1.0, 0.8, 0.3, 0.9))
+			draw_circle(Vector2(st.x, st.y), U * 0.14, Color(1, 1, 0.9, 1))
+			for kk in 3:
+				fx.append({"k": "spark", "x": st.x - dc * 18 + rnd(-6, 6), "y": st.y - dr * 18 + rnd(-6, 6), "vx": -dc * rnd(40, 200) + rnd(-50, 50), "vy": -dr * rnd(40, 200) + rnd(-50, 50), "col": Color("#FF7A1A" if kk % 2 else "#FFD24A"), "a": 0.0, "l": rnd(0.2, 0.4)})
+			var rr = roundi((st.y - OY - U / 2.0) / U)
+			var cc = roundi((st.x - OX - U / 2.0) / U)
+			var key := "%d,%d" % [rr, cc]
+			if rr >= 0 and rr < R and cc >= 0 and cc < C and not st.hit.has(key) and not (rr == r and cc == c):
+				st.hit[key] = 1
+				if b[rr][cc] != null and not b[rr][cc].get("dead", false):
+					hit(rr, cc, {"d": 0.0, "dx": dc * 220.0, "dy": dr * 220.0})
+			return st.x > -70 and st.x < 460 and st.y > -70 and st.y < H + 70, 1.0)
+
+# ---- temple elephant (2x2): every hit = one banana fed; fed 4 times -> it sprays water along both its columns
+func _eleph_hit(BB: Dictionary, p: Array, blast_: bool) -> void:
+	if BB.n <= 0 or BB.safe > clock:
+		return
+	BB.safe = clock + 0.28
+	BB.sq = 1.0
+	BB.n -= 1
+	add_score(60)
+	var ex: float = OX + (BB.c + 1) * U
+	var ey: float = OY + (BB.r + 1.25) * U
+	var sx := cx(p[1])
+	var sy := cy(p[0])
+	snd("pop", {"v": 0.6, "rate": 0.8})
+	buzz.emit(13, 0.4)
+	obj(func(t, dt):
+		var f := minf(t / 0.35, 1.0)
+		var x := lerpf(sx, ex, f)
+		var y := lerpf(sy, ey, f) - sin(f * PI) * U * 0.8
+		var sz: float = U * (1.0 - 0.4 * f)
+		draw_set_transform(Vector2(x, y), f * 4.0, Vector2.ONE)
+		draw_texture_rect(brk.TX.banana, Rect2(-sz / 2, -sz / 2, sz, sz), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if f >= 1.0:
+			spark2(ex, ey, 10, ["#FFE45A", "#FFFFFF", "#7CCB6E"], 150)
+			return false
+		return true, 0.4)
+	if BB.n <= 0:
+		at(0.45, func(): _eleph_spray(BB))
+
+func _eleph_spray(BB: Dictionary) -> void:
+	buzz.emit(41, 1.0)
+	snd("bk_rise", {"v": 0.8, "rate": 1.3})
+	snd("ob_splash1", {"v": 1.0})
+	snd("ob_splash2", {"v": 0.8})
+	flash = maxf(flash, 0.25)
+	var ex: float = OX + (BB.c + 1) * U
+	var ey: float = OY + (BB.r + 1) * U
+	ring(ex, ey, "#7FD8FF", U * 3.0, 10)
+	if goal.get(BB.gk, 0) > 0:
+		goal[BB.gk] -= 1
+		fly.emit(BB.gk, ex, ey)
+		goal_changed.emit(goal)
+	# water jets along both columns, up and down
+	for cc in [BB.c, BB.c + 1]:
+		for dr in [1, -1]:
+			var st := {"y": ey, "hit": {}}
+			var x := cx(cc)
+			var col: int = cc
+			var dir: int = dr
+			obj(func(t, dt):
+				st.y += dir * 700.0 * dt
+				draw_rect(Rect2(x - U * 0.22, minf(ey, st.y), U * 0.44, absf(st.y - ey)), Color(0.55, 0.85, 1.0, 0.35 * maxf(0.0, 1.0 - t * 1.2)))
+				draw_circle(Vector2(x, st.y), U * 0.3, Color(0.75, 0.93, 1.0, 0.85))
+				for kk in 2:
+					fx.append({"k": "spark", "x": x + rnd(-8, 8), "y": st.y, "vx": rnd(-120, 120), "vy": rnd(-150, 40), "col": Color("#BFEAFF" if kk else "#FFFFFF"), "a": 0.0, "l": rnd(0.25, 0.45)})
+				var rr = roundi((st.y - OY - U / 2.0) / U)
+				var key := str(rr)
+				if rr >= 0 and rr < R and not st.hit.has(key) and (rr < BB.r or rr >= BB.r + 2):
+					st.hit[key] = 1
+					if b[rr][col] != null and not b[rr][col].get("dead", false):
+						hit(rr, col, {"d": 0.0, "dy": dir * 220.0})
+				return st.y > -70 and st.y < H + 70, 1.2)
+	# the elephant walks off (its cells open)
+	BB.gone = clock
+	at(0.5, func():
+		for r in range(BB.r, BB.r + BB.h):
+			for c in range(BB.c, BB.c + BB.w):
+				var e = at2(r, c)
+				if e != null and e.has("ob") and e.ob.t == "big":
+					b[r][c] = null
+		burst(ex, ey, ["#BFEAFF", "#FFFFFF", "#FFD24A"], 24, 300)
+		sync())
+
+func _draw_eleph(BB: Dictionary, x: float, y: float, s: float) -> void:
+	if brk == null:
+		return
+	var u := float(U)
+	var k: float = 1.0 + BB.sq * 0.05
+	BB.sq = maxf(0.0, BB.sq - 0.06)
+	if BB.sq > 0.0:
+		_anim = true
+	var al := 1.0
+	if BB.has("gone"):
+		al = clampf(1.0 - (clock - BB.gone) / 0.5, 0.0, 1.0)
+		_anim = true
+	var cxx := x + u
+	var cyy := y + u
+	var S := u * 2.25 * k
+	draw_texture_rect(brk.TX["eleph_%d" % clampi(BB.n, 0, 4)], Rect2(cxx - S / 2, cyy - S / 2 - u * 0.05, S, S), false, Color(1, 1, 1, al))
+	# 4 banana pips: bright = still hungry for it, faded = eaten
+	for i in 4:
+		var bx := cxx - u * 0.66 + i * u * 0.44
+		var by := cyy + u * 0.88
+		var a2 := (1.0 if i < BB.n else 0.25) * al
+		draw_texture_rect(brk.TX.banana, Rect2(bx - u * 0.2, by - u * 0.2, u * 0.4, u * 0.4), false, Color(1, 1, 1, a2))
 
 # ================================================================== 9 Dec: MAYIL MATCHBOX (legendary, level 101)
 # Same approved Colour Matchbox lightning, but: a peacock tail fans open behind the box, then TWO waves of bolts

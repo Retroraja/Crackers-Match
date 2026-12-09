@@ -6,8 +6,9 @@
 extends Node2D
 class_name CMBrk
 
-const KINDS := ["pot", "soda", "coco", "match", "news", "bangle", "gift", "dstack"]   # dstack = Diya Stack ("diya" is the bring-down diya)
-const HP := {"pot": 1, "soda": 1, "coco": 2, "match": 3, "news": 2, "bangle": 1, "gift": 2, "dstack": 1}
+const KINDS := ["pot", "soda", "coco", "match", "news", "bangle", "gift", "dstack", "smoke", "jas", "lamp"]   # dstack = Diya Stack ("diya" is the bring-down diya)
+const HP := {"pot": 1, "soda": 1, "coco": 2, "match": 3, "news": 2, "bangle": 1, "gift": 2, "dstack": 1,
+	"smoke": 1, "jas": 1, "lamp": 5}   # 9 Dec Area 5: smoke (spreads), jasmine (from the basket), kuthu vilakku (5 wicks)
 const BC := ["#E53935", "#FDD835", "#43A047", "#1E88E5", "#8E24AA", "#FF7043", "#EC407A"]
 const MB := ["#E53935", "#1E88E5", "#2E9E46"]
 const DPOS := [[-0.22, 0.27, 0.84], [0.2, 0.27, 0.84], [-0.01, 0.06, 0.84]]
@@ -20,7 +21,10 @@ const MAT := {
 	"news": {"c": ["#F7F1E3", "#E2D9C3", "#BDB39C", "#C62828"], "d": "#EBE4D2", "r": "#FFFAEB"},
 	"bangle": {"c": BC, "d": "#FFE6FA", "r": "#FFDCFF"},
 	"gift": {"c": ["#22C1B5", "#0F8E86", "#FFD45A", "#E9D6A6"], "d": "#B4FAF0", "r": "#FFE178"},
-	"dstack": {"c": ["#C9612A", "#8A3D17", "#E2803F", "#FFD54F"], "d": "#CD8C5A", "r": "#FFBE5A"}}
+	"dstack": {"c": ["#C9612A", "#8A3D17", "#E2803F", "#FFD54F"], "d": "#CD8C5A", "r": "#FFBE5A"},
+	"smoke": {"c": ["#C8C8D2", "#8E8CA0", "#E8E8F0", "#6E6C80"], "d": "#B8B8C8", "r": "#FFFFFF"},
+	"jas": {"c": ["#FFFFFF", "#EEF6F0", "#3DA055", "#F5D76E"], "d": "#F2FFF6", "r": "#FFFFFF"},
+	"lamp": {"c": ["#FFD66E", "#C98A1E", "#FFF3B0", "#FF9A1A"], "d": "#FFE2A0", "r": "#FFC850"}}
 const SPLIT := [[0.03, -0.33], [0.06, -0.22], [-0.01, -0.11], [0.04, 0.0], [-0.03, 0.1], [0.03, 0.2], [-0.02, 0.3], [-0.02, 0.39]]
 
 var g: CMGame
@@ -41,6 +45,9 @@ func _init() -> void:
 			"diyab", "diyab_c", "giftr", "gifto", "gift_lid", "gift_l", "gift_r",
 			"mbox0", "mbox1", "mbox2", "ring0", "ring1", "ring2", "ring3", "ring4", "ring5", "ring6"]:
 		TX[n] = load("res://art/brk/%s.png" % n)
+	for n in ["smoke_1", "jas_1", "lamp_0", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "lamp_5", "basket", "shut_c", "shut_o", "banana",
+			"eleph_0", "eleph_1", "eleph_2", "eleph_3", "eleph_4"]:
+		TX[n] = load("res://art/a5i/%s.png" % n)   # 9 Dec Area 5 items (tools/a5items.py)
 	RAD = _radial([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
 	FIRE = _radial([0.0, 0.25, 0.6, 1.0], [Color("#FFECA0"), Color("#FFA028"), Color(0.88, 0.27, 0.06, 0.75), Color(0.47, 0.08, 0.04, 0)])
 	add_layer = Node2D.new()
@@ -86,6 +93,8 @@ func tex_for(o: Dictionary) -> Texture2D:
 		"gift": return TX.giftr if hp >= 2 else TX.gifto   # 23 Nov: bold box with a gold ribbon, then without it
 	if t == "dstack":
 		return TX.diyab   # 23 Nov: one big sharp clay diya (was 3 small ones)
+	if t == "lamp":
+		return TX["lamp_%d" % clampi(5 - hp, 0, 5)]   # wicks lit = hits taken
 	return TX.get(t + "_1")
 
 # draw the obstacle in a cell (x, y = top-left, s = cell size); the picture is 1.3x the object
@@ -348,6 +357,32 @@ func hit(k: String, hp: int, x: float, y: float, s: float, src) -> float:
 				bits(x, y, 22, M.c, s * 0.045, s * 4.4, {"up": s * 2.0, "g": s * 14.0, "src": src, "bias": true, "jit": s * 0.4})
 				cloud(x, y + s * 0.1, s * 1.0, M.d, 7, 0.9))
 			return 0.45
+		"smoke":
+			# 9 Dec: the smoke puffs apart into grey wisps
+			impact(k, x, y, s, true, src)
+			cloud(x, y, s * 1.3, "#C8C8D4", 12, 1.1)
+			cloud(x, y - s * 0.1, s * 0.9, "#9C9AAE", 6, 0.9)
+			bits(x, y, 14, ["#E8E8F0", "#B0AEC0", "#FFFFFF"], s * 0.04, s * 2.2, {"up": s * 1.0, "g": -s * 1.0, "life": 0.9, "type": "twinkle", "drag": 1.2, "jit": s * 0.4})
+		"jas":
+			# 9 Dec: the jasmine bunch bursts into white petals and green leaf bits
+			impact(k, x, y, s, true, src)
+			bits(x, y, 34, ["#FFFFFF", "#F4FBF6", "#FFFFFF", "#E6F2EA"], s * 0.04, s * 4.5, {"up": s * 1.8, "g": s * 4.0, "type": "confetti", "drag": 1.3, "life": 1.2, "jit": s * 0.35})
+			bits(x, y, 10, ["#3DA055", "#7CCB6E"], s * 0.04, s * 3.0, {"up": s * 1.4, "g": s * 8.0, "type": "paper", "drag": 1.0, "jit": s * 0.3})
+			bits(x, y, 16, ["#FFFFFF", "#FFF7C8"], s * 0.035, s * 3.0, {"up": s, "g": s * 2.0, "type": "twinkle", "life": 0.7, "add": true, "jit": s * 0.4})
+		"lamp":
+			# 9 Dec: each hit lights one more wick (a flare); the last hit = the lamp blazes (fire cross is in cm_game)
+			var lit: int = clampi(5 - hp, 0, 5)
+			var wx: float = x + (-0.36 + 0.18 * float(maxi(lit - 1, 0))) * s
+			var wy: float = y - 0.32 * s
+			glow(wx, wy, s * 0.9, "#FFAA3C", 0.5)
+			bits(wx, wy, 14, ["#FFF59D", "#FFD54F", "#FF9800"], s * 0.02, s * 3.0, {"cone": -PI / 2, "spread": 1.4, "g": s * 2.0, "life": 0.45, "type": "streak", "add": true})
+			if last:
+				impact(k, x, y, s, true, src)
+				glow(x, y, s * 2.2, "#FFB84A", 0.8)
+				fireball(x, y - 0.2 * s, s * 0.7, 0.55)
+				bits(x, y, 30, ["#FFE082", "#FFB300", "#FF6D00", "#FFFFFF"], s * 0.025, s * 6.0, {"g": s * 3.0, "life": 0.5, "type": "streak", "add": true})
+			else:
+				impact(k, x, y, s, false, src)
 	return 0.0
 
 func _hold(tex: Texture2D, x: float, y: float, s: float, d: float) -> Dictionary:

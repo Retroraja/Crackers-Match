@@ -7,12 +7,14 @@ extends Node2D
 const LAY := preload("res://scripts/ui/weblayout.gd")
 # 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
 const RELEASE := false
+# 9 Dec: Area 5 test build - a fresh install starts at this level (Area 4 finished). 0 = normal. Test builds only.
+const TEST_FROM := 101
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
-const IDX := {"matchbox": 14, "rocket": 6, "flowerpot": 7, "chakra": 8, "skyshot": 9, "sparkler": 11, "rail": 13, "wala": 12, "atom": 10, "hammer": 17, "seven": 18, "snake": 19}
+const IDX := {"mayil": 20, "matchbox": 14, "rocket": 6, "flowerpot": 7, "chakra": 8, "skyshot": 9, "sparkler": 11, "rail": 13, "wala": 12, "atom": 10, "hammer": 17, "seven": 18, "snake": 19}
 const SL := ["hammer", "sparkler", "flowerpot", "skyshot", "snake", "rail", "wala", "seven"]
-const LBL := {"matchbox": "Colour Matchbox", "rocket": "Rocket", "flowerpot": "Flowerpot", "chakra": "Ground Chakra", "skyshot": "Sky Shot", "sparkler": "Sparkler", "rail": "Rail Cracker", "wala": "1000-Wala", "atom": "Bomb", "hammer": "Lakshmi Vedi Hammer", "seven": "Seven Shot", "snake": "Snake Tablet"}
+const LBL := {"mayil": "Mayil Matchbox", "matchbox": "Colour Matchbox", "rocket": "Rocket", "flowerpot": "Flowerpot", "chakra": "Ground Chakra", "skyshot": "Sky Shot", "sparkler": "Sparkler", "rail": "Rail Cracker", "wala": "1000-Wala", "atom": "Bomb", "hammer": "Lakshmi Vedi Hammer", "seven": "Seven Shot", "snake": "Snake Tablet"}
 const PRICE := {"matchbox": 600, "rocket": 100, "flowerpot": 900, "sparkler": 700, "chakra": 200, "rail": 1400, "skyshot": 1600, "wala": 1300, "atom": 300, "hammer": 500, "seven": 1800, "snake": 1100}
 # 23 Nov pacing: a new bar cracker about every 10 levels, the 8th near level 80 (was every 5, all by level 40)
 # 25 Nov: off the hard levels (10, 20, 30...) to 12, 22, 32... (hammer stays 5)
@@ -76,7 +78,15 @@ const BAN := {
 	"bangle": ["Glass Bangles", "Match next to the stack, or blast it. One hit and the bangles fly!", "art/brk/bangle_1.png", null],
 	"gift": ["Gift Parcels", "2 hits. The first tears the paper, the second bursts it open.", "art/brk/gift_2.png", null],
 	"dstack": ["Diya Stacks", "Match next to the stack, or blast it. The lamps light up, then break!", "art/brk/diya_1.png", null],
-	"diya": ["Bring the Diya Down", "Clear the tiles below it. It must reach the bottom.", "diya", null]}
+	"diya": ["Bring the Diya Down", "Clear the tiles below it. It must reach the bottom.", "diya", null],
+	# 9 Dec Area 5 (Madurai)
+	"jas": ["New: Jasmine Basket", "The basket drops jasmine onto the board. Match next to the jasmine to collect it!", "art/a5i/basket.png", null],
+	"lamp": ["New: Kuthu Vilakku", "Each match next to the lamp lights a wick. Light all 5 and it shoots fire along its row and column!", "art/a5i/lamp_5.png", null],
+	"shut": ["New: Shop Shutter", "The shutter opens for 2 moves, then closes for 2. Closed crackers can't be moved or blasted.", "art/a5i/shut_c.png", null],
+	"eleph": ["New: Temple Elephant", "Match next to the elephant to feed it bananas. 4 bananas and it sprays water down its columns!", "art/a5i/eleph_4.png", null],
+	"conv": ["New: Pushcart Belt", "This row slides one step after every move. Plan your matches!", "art/a5i/banana.png", null],
+	"smoke": ["New: Smoke", "Smoke spreads to a new cracker every move you don't clear any. Clear it all!", "art/a5i/smoke_1.png", null],
+	"mayil": ["Legendary: Mayil Matchbox", "Tap it to clear the 2 biggest colours on the board, or swap it to choose one of them!", "art/toy/mayil.png", null]}
 
 var S := {}
 var save_path := "user://save.json"
@@ -238,6 +248,10 @@ func _ready() -> void:
 		street.TASKS[i].c = A1_COST[i]
 	if int(S.get("area", 1)) >= 2:
 		street.set_area(int(S.get("area", 1)))
+	if int(S.get("a5test", 0)) == 1:
+		S.a5test = 2
+		S.step = street.TASKS.size()
+		save()
 	_build_game()
 	call_deferred("set_perf_step", perf_step)
 	if OS.get_cmdline_user_args().has("--perf=1"): print("TEXMEM after_game %d MB" % (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576))
@@ -450,6 +464,18 @@ func load_save() -> void:
 			S[k] = {}
 	S.lv = int(S.lv)
 	S.coins = int(S.coins)
+	if not RELEASE and TEST_FROM > 1 and not S.has("a5test"):
+		S.a5test = 1
+		S.agreed = true
+		S.tut = true
+		S.story = 1
+		S.area = 4
+		for k in ["end1", "end2", "end3", "end4"]:
+			S[k] = 1
+		S.lv = TEST_FROM - 1
+		for i in TEST_FROM - 1:
+			S.best[str(i)] = 1
+		S.coins = maxi(int(S.coins), 20000)
 
 # ---------------------------------------------------------------- lives (26 Nov, like Royal Match)
 # 5 max; losing a level (Give up, or Leave mid-level) takes 1; +1 every 30 min; at 0: wait, ad +1, or coins refill.
@@ -702,6 +728,10 @@ func icon(k) -> String:
 		"dstack": return "art/brk/diya_1.png"
 		"bag": return "art/toy/bag.png"
 		"top": return "art/toy/top.png"
+		"jas": return "art/a5i/jas_1.png"
+		"lamp": return "art/a5i/lamp_5.png"
+		"smoke": return "art/a5i/smoke_1.png"
+		"eleph": return "art/a5i/eleph_0.png"
 	return "crk:b0"
 
 func goal_name(k) -> String:
@@ -709,7 +739,8 @@ func goal_name(k) -> String:
 	if s.is_valid_int():
 		return NAMES[int(s) % NAMES.size()]
 	return {"crate": "Crates", "steel": "Steel crates", "gold": "Gold floor", "cab": "Sweet plates", "cab_bottles": "Soda bottles", "cab_cups": "Tea cups", "cab_kaapi": "Kaapi sets", "coin": "Coins", "hole": "Holes", "wood": "Wooden crates", "dpot": "Clay pots", "diya": "Diyas",
-		"pot": "Clay pots", "soda": "Soda bottles", "coco": "Coconuts", "match": "Matchboxes", "news": "Newspapers", "bangle": "Bangles", "gift": "Gift parcels", "dstack": "Diya stacks", "bag": "Potli bags", "top": "Pambarams"}.get(s, s)
+		"pot": "Clay pots", "soda": "Soda bottles", "coco": "Coconuts", "match": "Matchboxes", "news": "Newspapers", "bangle": "Bangles", "gift": "Gift parcels", "dstack": "Diya stacks", "bag": "Potli bags", "top": "Pambarams",
+		"jas": "Jasmine", "lamp": "Lamps", "smoke": "Smoke", "eleph": "Elephants"}.get(s, s)
 
 func LV() -> Dictionary:
 	return BL if str(cur) == "b" else levels[int(cur)]
@@ -2372,14 +2403,40 @@ func boosters(C: WebLayout, tapped := "") -> void:
 			c.scale = Vector2.ONE * 0.86
 			create_tween().tween_property(c, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# 25 Nov: Mayil Matchbox (was Golden Matchbox), locked until level 101: its own wide, shiny slot so it is noticed
-	var gold := _gold_slot(lb, first, Vector2(1, 96))
-	tap(gold, func():
-		sfx.play("nope")
-		toast28("The Mayil Matchbox unlocks at Level 101!"))
+	# 9 Dec: unlocked from level 101: 3 free once, tap to pick (placed on the board at the start), 2,500 coins for 3
+	var m_open := int(S.lv) >= 100
+	if m_open and not S.sbGift.has("mayil"):
+		S.sbGift["mayil"] = 1
+		add_inv("mayil", 3)
+		save()
+		_after(0.75, func(): toast28("Legendary! 3 free Mayil Matchboxes"))
+	var gold := _gold_slot(lb, first, Vector2(1, 96), m_open)
+	if not m_open:
+		tap(gold, func():
+			sfx.play("nope")
+			toast28("The Mayil Matchbox unlocks at Level 101!"))
+	elif inv("mayil") > 0:
+		if pick.has("mayil"):
+			_pick_mark(gold)
+		tap(gold, func():
+			if pick.has("mayil"):
+				pick.erase("mayil")
+			else:
+				pick["mayil"] = true
+			sfx.play("tick", 0.5)
+			boosters(C, "mayil"))
+	else:
+		var buy_m := func():
+			S.coins -= 2500
+			add_inv("mayil", 3)
+			pick["mayil"] = true
+			save()
+			boosters(C, "mayil")
+		tap(gold, func(): show_buy({"img": "art/toy/mayil.png", "title": "Mayil Matchbox ×3", "text": "Legendary! Clears the 2 biggest colours on the board.", "price": 2500, "ad": null, "buy": buy_m}))
 	var a: Control = C.node("lAd")
 	a.visible = not sb_locked("rocket") and S.ads.get("card", "") != today()
 
-func _gold_slot(parent: Control, pop: bool, at: Vector2) -> Control:
+func _gold_slot(parent: Control, pop: bool, at: Vector2, open_ := false) -> Control:
 	# Golden Matchbox, locked until Lv 100: a dark royal card with a gold frame, turning light rays behind the
 	# matchbox, a "LEGENDARY" tag, a shine sweep and twinkles, so it stands apart from the cream card.
 	var W := 298.0
@@ -2466,7 +2523,7 @@ func _gold_slot(parent: Control, pop: bool, at: Vector2) -> Control:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(t)
 	var sub_l := Label.new()
-	sub_l.text = "Legendary cracker  \u00b7  Level 101"
+	sub_l.text = ("Legendary  \u00b7  you have %d" % inv("mayil")) if open_ else "Legendary cracker  \u00b7  Level 101"
 	var sl := LabelSettings.new()
 	sl.font = WebLayout.font("Sora-700")
 	sl.font_size = 11
@@ -2475,11 +2532,12 @@ func _gold_slot(parent: Control, pop: bool, at: Vector2) -> Control:
 	sub_l.position = Vector2(98, 38)
 	sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sub_l)
-	var lk := sub(G, 59, root)
-	lk.scale = Vector2.ONE * 0.55
-	lk.pivot_offset = Vector2.ZERO
-	lk.position = Vector2(77, 36)
-	lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not open_:
+		var lk := sub(G, 59, root)
+		lk.scale = Vector2.ONE * 0.55
+		lk.pivot_offset = Vector2.ZERO
+		lk.position = Vector2(77, 36)
+		lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# LEGENDARY tag on the corner
 	var tag := AppFx.badge("LEGENDARY", Color("#E8123C"), Vector2(78, 18), WebLayout.font("Sora-800"), 9, 9, 2)
 	tag.position = Vector2(W - 70, -9)
@@ -2532,7 +2590,7 @@ func _card_play() -> void:
 		if not seen(k):
 			Q.append(k)
 	var use: Array = []
-	for k in SB:
+	for k in SB + ["mayil"]:
 		if pick.has(k) and inv(k) > 0:
 			use.append(k)
 	var toy_new: bool = Q.has("bag") or Q.has("top")
