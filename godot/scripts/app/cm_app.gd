@@ -86,7 +86,7 @@ const BAN := {
 	"eleph": ["New: Temple Elephant", "Match next to the elephant to feed it bananas. 4 bananas and it sprays water down its columns!", "art/a5i/eleph_4.png", null],
 	"conv": ["New: Pushcart Belt", "This row slides one step after every move. Plan your matches!", "art/a5i/banana.png", null],
 	"smoke": ["New: Smoke", "Smoke spreads to a new cracker every move you don't clear any. Clear it all!", "art/a5i/smoke_1.png", null],
-	"mayil": ["Legendary: Mayil Matchbox", "Tap it to clear the 2 biggest colours on the board, or swap it to choose one of them!", "art/toy/mayil.png", null]}
+	"mayil": ["Mayil Matchbox!", "Legendary! Tap it to clear the 2 biggest colours on the board, or swap it to choose one of them.", "art/toy/mayil.png", null]}
 
 var S := {}
 var save_path := "user://save.json"
@@ -251,6 +251,21 @@ func _ready() -> void:
 	if int(S.get("a5test", 0)) == 1:
 		S.a5test = 2
 		S.step = street.TASKS.size()
+		save()
+	# 9 Dec test build: a tester starting at 101 already knows levels 1-100: no hand lessons, no old banners
+	# (meter demo, Rocket / special intros, booster lessons). Area 5 banners still show.
+	if int(S.get("a5test", 0)) >= 2 and not S.has("a5seen"):
+		S.a5seen = 1
+		var a5 := {"jas": 1, "lamp": 1, "shut": 1, "eleph": 1, "conv": 1, "smoke": 1, "mayil": 1}
+		for k in BAN:
+			if not a5.has(k):
+				S.seen["b_" + k] = 1
+		for id in SPK:
+			S.seen["b_" + SPK[id]] = 1
+		for k in SB + UNL.keys():
+			S.seen["b_" + k] = 1
+		S.seen["b_howto"] = 1
+		S.seen["meter_done"] = 1
 		save()
 	_build_game()
 	call_deferred("set_perf_step", perf_step)
@@ -4786,6 +4801,15 @@ func _dev(a: Dictionary) -> void:
 					else:
 						game.act(h.r, h.c, h.dr, h.dc)
 		print("AUTO done played=", played)
+		get_tree().quit()
+	elif t == "ban":
+		# 9 Dec dev: show one intro banner (key k) for a screenshot
+		home()
+		await get_tree().create_timer(1.0).timeout
+		banner(String(a.get("k", "mayil")), func(): pass)
+		await get_tree().create_timer(1.5).timeout
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(String(a.get("shot", "/tmp/ban.png")))
 		get_tree().quit()
 	elif t == "mayil":
 		# 9 Dec dev: put a Mayil Matchbox (kind 20) in the middle of the board and tap it (video for the preview)
