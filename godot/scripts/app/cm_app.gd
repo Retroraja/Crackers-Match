@@ -2538,7 +2538,7 @@ func _gold_slot(parent: Control, pop: bool, at: Vector2, open_ := false) -> Cont
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(t)
 	var sub_l := Label.new()
-	sub_l.text = ("Legendary  \u00b7  you have %d" % inv("mayil")) if open_ else "Legendary cracker  \u00b7  Level 101"
+	sub_l.text = ("Tap to use  \u00b7  %d left" % inv("mayil") if inv("mayil") > 0 else "Get 3 for 2,500 coins") if open_ else "Legendary cracker  \u00b7  Level 101"
 	var sl := LabelSettings.new()
 	sl.font = WebLayout.font("Sora-700")
 	sl.font_size = 11
@@ -2553,6 +2553,12 @@ func _gold_slot(parent: Control, pop: bool, at: Vector2, open_ := false) -> Cont
 		lk.pivot_offset = Vector2.ZERO
 		lk.position = Vector2(77, 36)
 		lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 9 Dec: how many you have, as a big green bubble on the icon (same look as the other boosters' counts)
+	if open_ and inv("mayil") > 0:
+		var cnt := AppFx.badge(str(inv("mayil")), Color("#22C55E"), Vector2(30, 30), WebLayout.font("TitanOne"), 18, 15, 3)
+		cnt.position = Vector2(50, -8)
+		cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(cnt)
 	# LEGENDARY tag on the corner
 	var tag := AppFx.badge("LEGENDARY", Color("#E8123C"), Vector2(78, 18), WebLayout.font("Sora-800"), 9, 9, 2)
 	tag.position = Vector2(W - 70, -9)
