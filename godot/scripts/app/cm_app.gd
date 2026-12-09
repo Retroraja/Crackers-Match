@@ -6,7 +6,7 @@ extends Node2D
 
 const LAY := preload("res://scripts/ui/weblayout.gd")
 # 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
-const RELEASE := true
+const RELEASE := false
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
@@ -880,6 +880,7 @@ func _build_game() -> void:
 	game.level_lost.connect(lost)
 	game.fly.connect(fly)
 	game.cheer.connect(cheer)
+	game.say.connect(say_word)
 	game.buzz.connect(func(ms: int, amp: float): vib(ms, amp))
 	game.big.connect(func():
 		vib(40, 0.5)
@@ -1253,6 +1254,23 @@ func cheer(c: int) -> void:
 		word(c - 3)
 	if c >= 2:
 		pop_face()
+
+# 9 Dec: a big word for a special moment (Mayil Matchbox "MAYIL!"), no throttle
+func say_word(txt: String) -> void:
+	var e: Control = G.node("cheer")
+	var l := lbl(e)
+	if l == null:
+		var cd: Array = JSON.parse_string(FileAccess.get_file_as_string("res://ui/cheer.json"))
+		l = WebLayout.label(cd[0].txt, Vector2(390, 64))
+		l.name = "txt"
+		e.size = Vector2(390, 64)
+		e.add_child(l)
+		WebLayout.apply_filter(l, cd[0].get("filt", ""))
+	l.text = txt
+	e.modulate.a = 1
+	e.set_meta("base", [e.position, Vector2.ONE, 0.0, 1.0])
+	Anim.play(e, "ch", 1.3, 0.0, "ease", 1, true)
+	_after(1.35, func(): e.modulate.a = 0)
 
 func word(i: int) -> void:
 	if wordMv != null and int(wordMv) - game.moves < 3:
@@ -4707,6 +4725,30 @@ func _dev(a: Dictionary) -> void:
 					else:
 						game.act(h.r, h.c, h.dr, h.dc)
 		print("AUTO done played=", played)
+		get_tree().quit()
+	elif t == "mayil":
+		# 9 Dec dev: put a Mayil Matchbox (kind 20) in the middle of the board and tap it (video for the preview)
+		open_modal(L_card.root, false)
+		open_modal(L_hard.root, false)
+		start(lv)
+		await get_tree().create_timer(float(a.get("wait", 2.0))).timeout
+		# the open cracker cell closest to the board centre (upper half preferred)
+		var mr: int = 0
+		var mc: int = 0
+		var bd := 1e9
+		for rr in game.R:
+			for cc in game.C:
+				var e = game.b[rr][cc]
+				if e != null and not e.has("ob") and e.k < 6:
+					var d: float = absf(rr - game.R * 0.4) + absf(cc - (game.C - 1) / 2.0)
+					if d < bd:
+						bd = d
+						mr = rr
+						mc = cc
+		game.b[mr][mc].k = 20
+		await get_tree().create_timer(1.2).timeout
+		game.go(mr, mc, 20, 0, 0)
+		await get_tree().create_timer(float(a.get("hold", 4.5))).timeout
 		get_tree().quit()
 	elif t == "cabtest":
 		# 4 Dec dev: hit the first soda cabinet 8 times (glass, 6 bottles, burst) with screenshots

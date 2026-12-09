@@ -14,6 +14,7 @@ signal cheer(c: int)
 signal big()
 signal meter(n: int)
 signal daily_ev(k: String, n: int)
+signal say(txt: String)   # 9 Dec: a big word on screen (Mayil Matchbox: "MAYIL!")
 signal buzz(ms: int, amp: float)   # 4 Dec: soft haptics (app.vib checks Settings + min gap)   # 23 Nov daily tasks: make_rocket, fire_chakra, break
 
 var gspeed := 1.2   # web GSPEED: speed x1 = 1.2, x2 = 1.65, x3 = 2.2
@@ -111,6 +112,8 @@ func _init() -> void:
 		T.append(load(p) if ResourceLoader.exists(p) else null)
 		var p2 := "res://art/crk/b%d.webp" % i
 		B.append(load(p2) if ResourceLoader.exists(p2) else null)
+	T.append(load("res://art/toy/mayil.png"))   # 9 Dec: kind 20 = Mayil Matchbox (legendary, level 101)
+	B.append(null)
 	IC["ui-coin"] = load("res://art/web/ui-coin.webp")
 	for n in ["crate", "crate2", "goldfloor", "cab-base", "cab-items", "cab-door"]:
 		IC[n] = load("res://art/%s.webp" % n)
@@ -2092,6 +2095,22 @@ func top() -> int:
 			bb = k
 	return bb
 
+# 9 Dec: Mayil Matchbox - the next most common colour after `not_col`
+func top2(not_col: int) -> int:
+	var n = {}
+	for r in R:
+		for c in C:
+			var e = b[r][c]
+			if e != null and e.k < 6 and e.k >= 0 and e.k != not_col:
+				n[e.k] = n.get(e.k, 0) + 1
+	var bb = -1
+	var m = -1
+	for k in n:
+		if n[k] > m:
+			m = n[k]
+			bb = k
+	return bb
+
 func slide(r: int, c: int, tr: int, tc: int, done: Callable) -> void:
 	if r == tr and c == tc:
 		done.call()
@@ -2113,7 +2132,7 @@ func go(r: int, c: int, k: int, dr: int, dc: int) -> void:
 	if tap and e != null and e.has("drop_col"):
 		col = int(e.drop_col)
 		e.erase("drop_col")
-	if k == 8 or k == 10 or k == 14 or k == 18 or k == 19:
+	if k == 8 or k == 10 or k == 14 or k == 18 or k == 19 or k == 20:
 		if e != null:
 			e.shakeT = 0.15
 			spark2(cx(c), cy(r), 10, ["#FFFFFF", "#FFD24A"], 160, 0.3)
@@ -2122,6 +2141,7 @@ func go(r: int, c: int, k: int, dr: int, dc: int) -> void:
 			elif k == 10: bomb3(tr, tc)
 			elif k == 18: seven(tr, tc)
 			elif k == 19: snake(tr, tc)
+			elif k == 20: bolt_box(tr, tc, col, top2(col))
 			else: bolt_box(tr, tc, col))
 		return
 	slide(r, c, tr, tc, func():
@@ -2451,7 +2471,10 @@ func _near(L: Array, r: int, c: int) -> Array:
 	return L
 
 # fx26.js Colour Matchbox
-func bolt_box(r: int, c: int, col: int) -> void:
+func bolt_box(r: int, c: int, col: int, col2: int = -1) -> void:
+	if col2 >= 0:
+		mayil_run(r, c, col, col2)
+		return
 	buzz.emit(17, 0.6)   # 7 Dec: ripple of ticks ending in a strong click
 	var u = float(U)
 	var e = b[r][c]
@@ -2464,10 +2487,10 @@ func bolt_box(r: int, c: int, col: int) -> void:
 	for a in R:
 		for bb in C:
 			var f = at2(a, bb)
-			if f != null and not f.get("dead", false) and not f.has("ob") and f.k == col and not (a == r and bb == c):
+			if f != null and not f.get("dead", false) and not f.has("ob") and (f.k == col or (col2 >= 0 and f.k == col2)) and not (a == r and bb == c):
 				L.append([a, bb])
 	_near(L, r, c)
-	var step = 0.07
+	var step = 0.07 if col2 < 0 else 0.045   # Mayil: twice the crackers, same total time feel
 	var T0 = 0.3 + L.size() * step + 0.45
 	strike(r, c, L, 0.3, step, func(p):
 		var g = at2(p[0], p[1])
@@ -2482,6 +2505,10 @@ func bolt_box(r: int, c: int, col: int) -> void:
 		ring(bx, by, "#FFFFFF", u * C * 1.1, 12)
 		ring(bx, by, "#BFE3FF", u * C * 0.8, 8)
 		flash = maxf(flash, 0.45)
+		if col2 >= 0:   # Mayil: a second gold + peacock-teal shockwave and a stronger shake
+			ring(bx, by, "#FFD24A", u * C * 1.35, 14)
+			ring(bx, by, "#19C3B0", u * C * 0.95, 10)
+			flash = maxf(flash, 0.6)
 		for i in L.size():
 			var p = L[i]
 			var g = at2(p[0], p[1])
@@ -2513,6 +2540,235 @@ func bolt_box(r: int, c: int, col: int) -> void:
 			b[r][c] = null
 			pop(x0, y0, "#FFD24A", 1.4))
 	finish(T0 + 0.5)
+
+
+# ================================================================== 9 Dec: MAYIL MATCHBOX (legendary, level 101)
+# Same approved Colour Matchbox lightning, but: a peacock tail fans open behind the box, then TWO waves of bolts
+# (teal-blue on the first colour, gold on the second), "MAYIL!" + the big blast, then 5 feathers fall on obstacles
+# (goal obstacles first).
+const MAYIL_A := Color("#2A6BFF")   # peacock blue (from the icon)
+const MAYIL_B := Color("#10B07C")   # peacock green (from the icon)
+
+func _feather(x: float, y: float, ang: float, ln: float, w: float, al: float) -> void:
+	# 9 Dec v4: full vane (dark green base -> teal tip) + fine strands on the edges + big rich eye with a gold rim
+	var d := Vector2(cos(ang), sin(ang))
+	var n := Vector2(-d.y, d.x)
+	var o := Vector2(x, y)
+	var vane := PackedVector2Array()
+	var cols := PackedColorArray()
+	var K := 14
+	var edge: Array = []
+	for i in K + 1:
+		var t := 0.2 + 0.8 * i / float(K)
+		var ww := sin((t - 0.2) / 0.8 * PI) * w * (0.55 + 0.45 * t)
+		edge.append([o + d * ln * t, ww, t])
+	for q in edge:
+		vane.append(q[0] + n * q[1])
+		cols.append(Color("#145E3C", al).lerp(Color("#1FA6A0", al), q[2]))
+	for i in range(edge.size() - 1, -1, -1):
+		var q = edge[i]
+		vane.append(q[0] - n * q[1])
+		cols.append(Color("#145E3C", al).lerp(Color("#1FA6A0", al), q[2]))
+	draw_polygon(vane, cols)
+	# lighter inner vane
+	var inner := PackedVector2Array()
+	for q in edge:
+		inner.append(q[0] + n * q[1] * 0.55)
+	for i in range(edge.size() - 1, -1, -1):
+		inner.append(edge[i][0] - n * edge[i][1] * 0.55)
+	draw_colored_polygon(inner, Color("#2FC27A", al * 0.55))
+	# fine strands sticking out of the edges
+	for q in edge:
+		var p: Vector2 = q[0]
+		var ww: float = q[1]
+		var c := Color("#3BD08A", al * 0.75).lerp(Color("#5FE0D0", al * 0.75), q[2])
+		draw_line(p + n * ww * 0.8, p + n * (ww + w * 0.22) - d * w * 0.25, c, maxf(1.0, w * 0.05), true)
+		draw_line(p - n * ww * 0.8, p - n * (ww + w * 0.22) - d * w * 0.25, c, maxf(1.0, w * 0.05), true)
+	draw_line(o, o + d * ln, Color("#F0CF78", al), maxf(1.2, w * 0.09), true)
+	var e := o + d * ln * 0.8
+	draw_circle(e, w * 0.66, Color("#E8B83F", al))        # gold rim
+	draw_circle(e, w * 0.58, Color("#2B9C5C", al))
+	draw_circle(e, w * 0.46, Color("#C99A2E", al))
+	draw_circle(e, w * 0.36, Color("#17A3C4", al))
+	draw_circle(e, w * 0.24, Color("#1A3FA8", al))
+	draw_circle(e, w * 0.12, Color("#0A1238", al))
+	draw_circle(e + Vector2(-w * 0.09, -w * 0.09), w * 0.06, Color(1, 1, 1, al * 0.8))
+
+func _mayil_bolts(x0: float, y0: float, cells: Array, t0: float, step: float, c: Color, on_hit: Callable) -> void:
+	var u = float(U)
+	var L: Array = []
+	for i in cells.size():
+		var p = cells[i]
+		var x1 = cx(p[1])
+		var y1 = cy(p[0])
+		L.append({"t": clock + t0 + i * step, "x1": x1, "y1": y1})
+		at(t0 + i * step, func():
+			ring(x1, y1, c.to_html(), u * 0.85, 4)
+			spark2(x1, y1, 10, ["#FFFFFF", c.to_html()], 150)
+			on_hit.call(p))
+	var life = t0 + cells.size() * step + 0.45
+	obj(func(t, dt):
+		var f = t / life
+		var a = 1.0 if f < 0.75 else maxf(0.0, (1.0 - f) / 0.25)
+		for bm in L:
+			if clock < bm.t:
+				continue
+			if not bm.has("j") or clock - bm.j > 0.05:
+				bm.j = clock
+				bm.P = _jag(x0, y0, bm.x1, bm.y1)
+			var P: PackedVector2Array = bm.P
+			draw_polyline(P, Color(c, 0.35 * a), u * 0.32, true)
+			draw_polyline(P, Color(c, 0.95 * a), u * 0.16, true)
+			draw_polyline(P, Color(1, 1, 1, a), u * 0.05, true)
+			var pp = fmod((clock - bm.t) * 2.2, 1.0)
+			draw_circle(Vector2(x0 + (bm.x1 - x0) * pp, y0 + (bm.y1 - y0) * pp), u * 0.1, Color(1, 1, 1, a))
+		return t < life, life + 0.02)
+
+func mayil_run(r: int, c: int, col: int, col2: int) -> void:
+	buzz.emit(17, 0.8)
+	var u = float(U)
+	var x0 = cx(c)
+	var y0 = cy(r)
+	var e = b[r][c]
+	if e != null:
+		e.shakeT = 99.0
+	var A: Array = []
+	var Bc: Array = []
+	for a in R:
+		for bb in C:
+			var f = at2(a, bb)
+			if f == null or f.get("dead", false) or f.has("ob") or (a == r and bb == c):
+				continue
+			if f.k == col:
+				A.append([a, bb])
+			elif f.k == col2:
+				Bc.append([a, bb])
+	_near(A, r, c)
+	_near(Bc, r, c)
+	# 1) the peacock tail opens behind the box (0 - 0.55 s), stays while the bolts fly, then folds away
+	snd("swoosh", {"v": 0.6, "rate": 0.8})
+	snd("story_rise", {"v": 0.55})
+	var step := 0.05
+	var tB := 0.6 + A.size() * step + 0.2
+	var T0 := tB + Bc.size() * step + 0.45
+	var NF := 11
+	var tEnd: float = tB + 0.2
+	obj(func(t, dt):
+		var g := minf(t / 0.45, 1.0)
+		g = 1.0 - pow(1.0 - g, 3.0)
+		var fold := clampf((t - tEnd) / 0.35, 0.0, 1.0)
+		var al := 1.0 - fold
+		var ln: float = u * 2.2 * g * (1.0 - 0.4 * fold)
+		var rise: float = u * 0.25 * (1.0 - g)          # the tail rises up a little as it opens
+		draw_circle(Vector2(x0, y0), ln * 0.8, Color(1.0, 0.86, 0.45, 0.14 * al * g))
+		for i in NF:
+			var f := (i + 0.5) / NF
+			var ang := PI * 1.08 + PI * 0.84 * f + 0.025 * sin(clock * 5.0 + i)
+			var sh: float = clampf(1.0 - absf(f - fmod(t * 1.4, 1.5)) * 4.0, 0.0, 1.0)
+			_feather(x0, y0 + rise, ang, ln * (0.9 + 0.1 * sin(f * PI)), u * 0.3 * g, al * (0.88 + 0.12 * sh))
+		return t < tEnd + 0.37, tEnd + 0.4)
+	# 2) two waves of bolts: teal-blue on the first colour, gold on the second
+	var hold := func(p):
+		var g = at2(p[0], p[1])
+		if g != null:
+			g.shakeT = 99.0
+			g.safe = clock + 5.0
+	at(0.6, func():
+		snd("matchbox", {"v": 0.4, "cut": maxf(0.5, (A.size() + Bc.size()) * step + 0.6)})
+		snd("sparkler", {"off": 0.3, "v": 0.5, "rate": 1.15, "cut": maxf(0.5, (A.size() + Bc.size()) * step + 0.6)}))
+	_mayil_bolts(x0, y0, A, 0.6, step, MAYIL_A, hold)
+	_mayil_bolts(x0, y0, Bc, tB, step, MAYIL_B, hold)
+	# 3) MAYIL! + the big blast (same as the matchbox, bigger)
+	var L: Array = A + Bc
+	at(T0, func():
+		say.emit("MAYIL!")
+		buzz.emit(41, 1.0)
+		var bx = cx((C - 1) / 2.0)
+		var by = cy((R - 1) / 2.0)
+		snd("atom", {"v": 1.0})
+		snd("blast", {"v": 0.6, "rate": 1.0})
+		snd("fanfare", {"v": 0.45})
+		ring(bx, by, "#FFFFFF", u * C * 1.1, 12)
+		ring(bx, by, "#2A6BFF", u * C * 1.35, 14)
+		ring(bx, by, "#10B07C", u * C * 0.9, 10)
+		flash = maxf(flash, 0.6)
+		for i in L.size():
+			var p = L[i]
+			var g = at2(p[0], p[1])
+			if g != null:
+				g.shakeT = 0.0
+				g.safe = 0.0
+			hit(p[0], p[1], {"d": i * 0.008, "pw": 1.35})
+		var seen := {}
+		for p in L + [[r, c]]:
+			for dv in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				var a: int = p[0] + dv[0]
+				var bb: int = p[1] + dv[1]
+				var id := "%d,%d" % [a, bb]
+				if seen.has(id):
+					continue
+				seen[id] = 1
+				var f = at2(a, bb)
+				if f != null and f.has("ob"):
+					var pp := [a, bb]
+					at(0.04, func():
+						var g2 = at2(pp[0], pp[1])
+						if g2 != null and g2.has("ob"):
+							hit_ob(g2, pp, false))
+		var m = b[r][c]
+		if m != null:
+			m.shakeT = 0.0
+			b[r][c] = null
+			pop(x0, y0, "#FFD24A", 1.6)
+		spark2(x0, y0, 26, ["#2A6BFF", "#10B07C", "#5FE0D0", "#FFFFFF"], 420, 0.8))
+	# 4) feather finale (v2: after the blast settles, big, slow glide with a glowing trail, flash on hit)
+	at(T0 + 0.75, func():
+		snd("swoosh", {"v": 0.5, "rate": 0.7})
+		var obs: Array = []
+		for a in R:
+			for bb in C:
+				var f = at2(a, bb)
+				if f != null and f.has("ob"):
+					var pri := 0 if goal.has(String(f.ob.t)) else 1
+					obs.append([pri, randf(), a, bb])
+		obs.sort()
+		for i in mini(5, obs.size()):
+			var a: int = obs[i][2]
+			var bb: int = obs[i][3]
+			var tx = cx(bb)
+			var ty = cy(a)
+			var sx = tx + rnd(-u * 1.2, u * 1.2)
+			var sy = cy(0) - u * 1.5
+			var dl := i * 0.16
+			var dur := 0.85
+			var trail: Array = []
+			obj(func(t, dt):
+				var q := clampf((t - dl) / dur, 0.0, 1.0)
+				if q <= 0.0:
+					return true
+				var e2 := 1.0 - pow(1.0 - q, 2.0)
+				var px = lerpf(sx, tx, e2) + sin(q * 8.0) * u * 0.45 * (1.0 - q)
+				var py = lerpf(sy, ty, e2)
+				trail.append(Vector2(px, py))
+				if trail.size() > 10:
+					trail.pop_front()
+				for k in trail.size():
+					var ta := float(k) / trail.size()
+					draw_circle(trail[k], u * 0.12 * ta, Color(0.35, 0.95, 0.85, 0.45 * ta))
+				var fa := 1.0 - maxf(0.0, (q - 0.9) / 0.1)
+				draw_circle(Vector2(px, py), u * 0.45, Color(0.4, 1.0, 0.85, 0.18 * fa))
+				_feather(px, py - u * 0.9, PI * 0.5 + sin(q * 6.0) * 0.35, u * 1.6, u * 0.3, fa)
+				return q < 1.0, dl + dur + 0.05)
+			at(dl + dur, func():
+				var g = at2(a, bb)
+				ring(tx, ty, "#10B07C", u * 1.1, 6)
+				ring(tx, ty, "#2A6BFF", u * 0.7, 4)
+				spark2(tx, ty, 16, ["#2A6BFF", "#10B07C", "#FFFFFF"], 220)
+				snd("pop", {"v": 0.5, "rate": 1.2})
+				buzz.emit(13, 0.5)
+				if g != null and g.has("ob"):
+					hit_ob(g, [a, bb], false)))
+	finish(T0 + 2.2)
 
 # ================================================================== combos (combos.js combo + fx26.js comboRun)
 const KIND := {6: "rocket", 15: "rocket", 16: "rocket", 7: "pot", 8: "chakra", 9: "sky", 10: "bomb", 14: "matchbox"}
