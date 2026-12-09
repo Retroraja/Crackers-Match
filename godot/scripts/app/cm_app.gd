@@ -3731,6 +3731,9 @@ func area_levels() -> Vector2i:
 
 const A1_COST := [1, 2, 2, 3, 3, 4, 4, 5, 5, 6]
 func area_cap() -> int:
+	# 9 Dec: Area 5 levels (101-130) are in before the Area 5 home: after the Area 4 builds they are open to play
+	if street.area >= 4 and street.step >= street.TASKS.size():
+		return levels.size()
 	return mini(area_levels().y, levels.size())
 
 # after the Area 1 reward: switch the 3D world to the shop and play the Chennai start card
