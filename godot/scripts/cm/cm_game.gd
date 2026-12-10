@@ -454,7 +454,10 @@ func stamp() -> void:
 	var M := {"rocket": {"put": [[0, 1], [0, 2], [0, 4], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0], "ban": [[0, 0], [0, 5]]},
 		"line5": {"put": [[0, 1], [0, 2], [0, 4], [0, 5], [1, 3]], "not": [0, 3], "mv": [1, 3, -1, 0], "ban": [[0, 0], [0, 6]]},
 		"square": {"put": [[0, 1], [0, 2], [1, 1], [1, 3]], "not": [1, 2], "mv": [1, 3, 0, -1]},
-		"lshape": {"put": [[0, 1], [0, 3], [0, 4], [1, 2], [2, 2]], "not": [0, 2], "mv": [1, 2, -1, 0]}}
+		# 10 Dec: the old L lesson made a row of 4 (a Rocket, or a Colour Matchbox). Now: swap the cracker at (0,3) left
+		# into (0,2): (0,0)(0,1) + (1,2)(2,2) + the moved one = an L of 5 = Bomb
+		"lshape": {"put": [[0, 0], [0, 1], [1, 2], [2, 2], [0, 3]], "not": [0, 2], "mv": [0, 3, 0, -1], "ban": [[3, 2]]}}
+	var want_n := {"rocket": 4, "line5": 5, "square": 4, "lshape": 5}
 	if not M.has(tt):
 		return
 	var m: Dictionary = M[tt]
@@ -490,6 +493,40 @@ func stamp() -> void:
 					if e != null and not e.has("ob") and e.k < 6:
 						e.k = rk()
 		f = find()
+	# 10 Dec: the lesson swap must make ONLY the lesson shape. The colour that drops down could make a second line
+	# (level 2 made a rocket AND a line of 5 in the row below); re-roll the cells of any extra match, keep no ready match.
+	var mv: Array = m.mv
+	for tries in 80:
+		var e1 = b[mv[0]][mv[1]]
+		var e2 = b[mv[0] + mv[2]][mv[1] + mv[3]]
+		var t0: int = e1.k
+		e1.k = e2.k
+		e2.k = t0
+		var bad: Array = []
+		for q in find():
+			if q.k != a or q.cells.size() > int(want_n.get(tt, 99)):
+				for p in q.cells:
+					if not keep.has(str(p)) and p != [mv[0], mv[1]] and p != [mv[0] + mv[2], mv[1] + mv[3]]:
+						bad.append(p)
+		e2.k = e1.k
+		e1.k = t0
+		if bad.is_empty():
+			break
+		for p in bad:
+			var e = b[p[0]][p[1]]
+			if e != null and not e.has("ob") and e.k < 6:
+				e.k = rk()
+		var g2 := 0
+		var f2: Array = find()
+		while not f2.is_empty() and g2 < 300:
+			g2 += 1
+			for q in f2:
+				for p in q.cells:
+					if not keep.has(str(p)):
+						var e = b[p[0]][p[1]]
+						if e != null and not e.has("ob") and e.k < 6:
+							e.k = rk()
+			f2 = find()
 	teach = m.mv
 
 # ------------------------------------------------------------------ rules
@@ -3250,6 +3287,7 @@ const KIND := {6: "rocket", 15: "rocket", 16: "rocket", 7: "pot", 8: "chakra", 9
 
 func combo(r1: int, c1: int, r2: int, c2: int) -> void:
 	at(0.12, func(): buzz.emit(41, 1.0))   # 7 Dec: the strongest feel (after the swap tick)
+	daily_ev.emit("combo", 1)   # 10 Dec: the app remembers the player has made a combo (no more combo hand)
 	var a = b[r1][c1]
 	var bb = b[r2][c2]
 	var u = float(U)

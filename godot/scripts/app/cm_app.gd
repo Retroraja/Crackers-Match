@@ -934,6 +934,8 @@ func _build_game() -> void:
 		pop_face())
 	game.meter.connect(_on_meter)
 	game.daily_ev.connect(func(k: String, n: int):
+		if k == "combo" and not S.seen.has("combo_done"):
+			S.seen["combo_done"] = 1
 		if not is_bonus():
 			_daily_ev(k, n))
 	tap(G.node("bQuit"), func():
@@ -2833,7 +2835,8 @@ func _ticker() -> void:
 		if int(cur) == 0:
 			want = int(L.moves) - game.moves < 3
 		else:
-			want = (L.get("teach") != null or L.get("combo") != null) and int(L.moves) - game.moves < 1
+			# 10 Dec: the combo hand (level 10) only for a player who has never made a combo
+			want = (L.get("teach") != null or (L.get("combo") != null and not S.seen.has("combo_done"))) and int(L.moves) - game.moves < 1
 		# level 1: the hand shows straight away for the first move, then after a short pause
 		var wait := 0.3 if (int(cur) == 0 and game.moves == int(L.moves)) else 0.9
 		if want and idle > wait:

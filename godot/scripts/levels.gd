@@ -272,7 +272,9 @@ const OPEN_ROWS := {
 const HAND_ROWS := {
 	9: ["........", "........", "....1...", "........", "........", "cc....cc", "cKk..Kkc", "ckk..kkc", "cccggccc"],
 	82: ["........", "........", "........", "........", "Kk....Kk", "kk....kk", "KkxXxXKk", "kkggggkk", "########"],
-	3: ["........", "........", "........", "........", "........", "wwooooww", "ccoooocc", "cccccccc", "########"],
+	# 10 Dec: the hidden holes must sit under crates (they open when a neighbour is open; open at the start they
+	# dropped the whole board one row and broke the Line-of-5 lesson)
+	3: ["........", "........", "........", "........", "........", "cccccccc", "ccoooocc", "cccccccc", "########"],
 	6: ["........", "x.......", "xxvxx2vx", "gggggggg", "gggggggg", "xxgg..gg", "xxgg..gg", "xxgg..gg", "xxxxxxxx"],
 	13: ["...#....", "...#....", "ww1#.1..", "ccw#....", "ccc##...", "wwc##w..", "www##c..", "www..cww", "www..wcc"],
 	17: ["........", "........", ".....#..", ".....#..", "ww#..#ww", "pp....ww", "pp....pp", "pp....pp", "pppppppp"],
