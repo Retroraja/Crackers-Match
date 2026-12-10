@@ -56,6 +56,8 @@ func _init() -> void:
 	add_layer.material = m
 	add_layer.draw.connect(_draw_add)
 	add_child(add_layer)
+	add_layer.queue_redraw()
+	queue_redraw()
 
 static func _radial(off: Array, cols: Array) -> Texture2D:
 	var gr := Gradient.new()
@@ -116,6 +118,7 @@ func _bias(x: float, y: float, k: float, src) -> Vector2:
 func bits(x: float, y: float, n: int, cols: Array, size: float, pw: float, o: Dictionary = {}) -> void:
 	if lite:
 		n = maxi(1, n / 2)
+	n = budget(n)
 	var B: Vector2 = _bias(x, y, size * 40.0, o.get("src")) if o.get("bias", false) else Vector2.ZERO
 	for i in n:
 		var a: float = (o.cone + (randf() - 0.5) * o.get("spread", 1.0)) if o.has("cone") else randf() * TAU
@@ -391,6 +394,15 @@ func _hold(tex: Texture2D, x: float, y: float, s: float, d: float) -> Dictionary
 	return h
 
 # ------------------------------------------------------------------ update + draw
+# 10 Dec combo lag: a busy board (many pieces already flying) gets fewer new pieces per break
+func budget(n: int) -> int:
+	var L := P.size() + A.size()
+	if L > 260:
+		return maxi(1, n / 4)
+	if L > 160:
+		return maxi(1, n / 2)
+	return n
+
 func _process(delta: float) -> void:
 	if P.is_empty() and A.is_empty() and F.is_empty() and held.is_empty():
 		shake = 0.0
@@ -431,7 +443,15 @@ func _alpha(p: Dictionary) -> float:
 	var k: float = p.age / p.life
 	return 1.0 if k < 0.65 else maxf(0.0, 1.0 - (k - 0.65) / 0.35)
 
+var warm_tx := 3
 func _draw() -> void:
+	if warm_tx > 0:
+		# 10 Dec: upload every breakable / Area 5 picture to the GPU while the level loads (nearly invisible)
+		warm_tx -= 1
+		for k in TX:
+			if TX[k] is Texture2D:
+				draw_texture_rect(TX[k], Rect2(2, 2, 4, 4), false, Color(1, 1, 1, 0.004))
+		queue_redraw()
 	# held objects (cracking), behind the flying pieces
 	for h in held:
 		var sh: float = sin(h.age * 60.0) * h.s * 0.04
@@ -535,7 +555,13 @@ static func _star(R: float, r: float) -> PackedVector2Array:
 		pts.append(Vector2(cos(a) * q, sin(a) * q))
 	return pts
 
+var warm := 4
 func _draw_add() -> void:
+	if warm > 0:
+		warm -= 1
+		add_layer.draw_texture_rect(RAD, Rect2(2, 2, 6, 6), false, Color(1, 1, 1, 0.004))
+		add_layer.draw_texture_rect(FIRE, Rect2(2, 2, 6, 6), false, Color(1, 1, 1, 0.004))
+		add_layer.queue_redraw()
 	var L := add_layer
 	# flames on held diyas
 	for h in held:

@@ -421,6 +421,58 @@ def smoke():
     rim(img, m, a=110, da=120, w=50)
     return finish(img, "smoke_1")
 
+# ------------------------------------------------------------------ pushcart belt (10 Dec, banner + goal art):
+# a wooden thallu-vandi pushcart loaded with cracker boxes, riding a dark belt with yellow arrows
+def belt():
+    img = canvas()
+    cx = N / 2
+    # belt
+    bm = mask_rr([N * 0.04, N * 0.74, N * 0.96, N * 0.92], 60)
+    fill_mask(img, bm, (70, 68, 82), (34, 32, 42))
+    d = ImageDraw.Draw(img)
+    for k in range(6):
+        ax = N * 0.12 + k * N * 0.15
+        d.line([(ax, N * 0.775), (ax + 50, N * 0.83), (ax, N * 0.885)], fill=(255, 205, 70, 230), width=22, joint="curve")
+    for x in (N * 0.1, N * 0.9):
+        rm = mask_ell([x - 70, N * 0.76, x + 70, N * 0.9])
+        fill_mask(img, rm, (150, 150, 165), (80, 80, 95))
+    rim(img, bm, a=80, da=110, w=30)
+    # cart bed
+    bed = mask_rr([N * 0.14, N * 0.46, N * 0.86, N * 0.6], 24)
+    fill_mask(img, bed, (190, 120, 60), (120, 70, 30))
+    for k in range(5):
+        y = N * 0.47 + k * N * 0.026
+        d.line([(N * 0.15, y), (N * 0.85, y)], fill=(100, 55, 20, 170), width=8)
+    rim(img, bed, a=110, da=110, w=30)
+    # handle
+    hm = mask_poly([(N * 0.84, N * 0.5), (N * 0.98, N * 0.36), (N * 0.99, N * 0.39), (N * 0.86, N * 0.54)])
+    fill_mask(img, hm, (170, 110, 50), (110, 65, 25))
+    # spoked wheels
+    for wx in (N * 0.3, N * 0.7):
+        wm = mask_ell([wx - 130, N * 0.55, wx + 130, N * 0.81])
+        hole = mask_ell([wx - 95, N * 0.585, wx + 95, N * 0.775])
+        ring_ = ImageChops.subtract(wm, hole)
+        fill_mask(img, ring_, (60, 50, 50), (25, 20, 20))
+        wy = N * 0.68
+        for a in range(6):
+            an = a * math.pi / 3
+            d.line([(wx - math.cos(an) * 100, wy - math.sin(an) * 100), (wx + math.cos(an) * 100, wy + math.sin(an) * 100)], fill=(150, 90, 40, 255), width=18)
+        hub = mask_ell([wx - 30, wy - 30, wx + 30, wy + 30])
+        fill_mask(img, hub, (255, 210, 90), (180, 120, 20))
+        rim(img, ring_, a=90, da=110, w=24)
+    # cracker boxes stacked on the cart
+    cols = [((230, 50, 60), (255, 220, 90)), ((40, 110, 210), (255, 255, 255)), ((40, 160, 90), (255, 230, 120)), ((240, 140, 30), (120, 20, 40)), ((150, 60, 180), (255, 215, 80))]
+    boxes = [(0.18, 0.36, 0.34, 0.47), (0.35, 0.35, 0.52, 0.47), (0.53, 0.37, 0.68, 0.47), (0.69, 0.36, 0.83, 0.47), (0.25, 0.25, 0.43, 0.36), (0.44, 0.24, 0.62, 0.35), (0.6, 0.26, 0.76, 0.36), (0.36, 0.14, 0.54, 0.24)]
+    for i, (x0, y0, x1, y1) in enumerate(boxes):
+        c0, c1 = cols[i % len(cols)]
+        m = mask_rr([N * x0, N * y0, N * x1, N * y1], 14)
+        fill_mask(img, m, c0, tuple(int(v * 0.7) for v in c0))
+        bx, by = N * (x0 + x1) / 2, N * (y0 + y1) / 2
+        d.regular_polygon((bx, by, (y1 - y0) * N * 0.3), 5, fill=c1 + (255,))
+        d.rectangle([N * x0 + 10, N * y1 - 26, N * x1 - 10, N * y1 - 14], fill=c1 + (200,))
+        rim(img, m, a=120, da=110, w=22)
+    return finish(img, "belt")
+
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1:

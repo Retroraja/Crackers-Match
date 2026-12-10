@@ -776,6 +776,12 @@ func spark(x: float, y: float, n: int, col, sp: float = 330.0, up: float = 60.0)
 		fx.append({"k": "spark", "x": x, "y": y, "vx": cos(a) * v, "vy": sin(a) * v - up, "col": Color(cc), "a": 0.0, "l": rnd(0.3, 0.65)})
 
 func spark2(x: float, y: float, n: int, cols: Array, sp: float, life: float = 0.0) -> void:
+	# 10 Dec combo lag: fewer new sparks when the screen is already full of them (big combos)
+	var L := fx.size()
+	if L > 420:
+		n = maxi(1, n / 4)
+	elif L > 260:
+		n = maxi(1, n / 2)
 	for i in n:
 		var a := randf() * 6.283
 		var v := rnd(0.3, 1.0) * sp
@@ -958,7 +964,7 @@ func _ob_gone(e: Dictionary, p: Array) -> void:
 const BRK_SND := {"pot": ["ob_pot", "ob_pot"], "soda": ["ob_soda", "ob_soda"], "coco": ["ob_coco_knock", "ob_coco_split"],
 	"match": ["ob_match_flick", "ob_match_spark"], "news": ["ob_news_loose", "ob_news_burst"], "bangle": ["ob_bangle", "ob_bangle"],
 	"gift": ["ob_gift_tear", "ob_gift_open"], "dstack": ["ob_diya", "ob_diya"],
-	"smoke": ["ob_news_loose", "ob_news_loose"], "jas": ["ob_gift_tear", "ob_gift_tear"], "lamp": ["ob_match_flick", "ob_match_spark"]}   # 9 Dec Area 5
+	"smoke": ["ob_news_loose", "ob_news_loose"], "jas": ["ob_jas", "ob_jas"], "lamp": ["ob_match_flick", "ob_match_spark"]}   # 9 Dec Area 5
 func _hit_brk(e: Dictionary, p: Array, blast_: bool) -> void:
 	var o: Dictionary = e.ob
 	var t: String = o.t
@@ -980,6 +986,8 @@ func _hit_brk(e: Dictionary, p: Array, blast_: bool) -> void:
 		smoke_cut = true
 	if dead and t == "jas":
 		count("jas", p[0], p[1])
+		if goal.get("jas", 0) <= 0:
+			at(0.15, func(): snd("ob_jas_last", {"v": 0.8}))   # 10 Dec: the last jasmine = a small bell chime
 	if dead and t == "lamp":
 		var rr: int = p[0]
 		var cc: int = p[1]
@@ -1897,8 +1905,8 @@ func _draw2() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			keep.append(f)
 	fx = keep + fx
-	if fx.size() > 900:
-		fx = fx.slice(fx.size() - 900)
+	if fx.size() > 600:
+		fx = fx.slice(fx.size() - 600)   # 10 Dec combo lag: was 900
 	if flash > 0.02:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, flash * 0.75))
 
@@ -2712,7 +2720,6 @@ func _basket_drop(n: int) -> bool:
 		var x1 := cx(tc)
 		var y1 := cy(tr)
 		var dl: float = q * 0.15
-		snd("swoosh", {"v": 0.3, "rate": 1.5})
 		obj(func(t, dt):
 			var f := clampf((t - dl) / 0.45, 0.0, 1.0)
 			if f <= 0.0:
@@ -2726,6 +2733,7 @@ func _basket_drop(n: int) -> bool:
 					tgt.ob.erase("dying")
 					tgt.ob.sq = 1.0
 				spark2(x1, y1, 10, ["#FFFFFF", "#F4FFF6", "#7CCB6E"], 160)
+				snd("ob_jas_drop", {"v": 0.55})   # 10 Dec: a gentle plop as the flower lands
 				return false
 			return true, dl + 0.5)
 	return did

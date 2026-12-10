@@ -84,7 +84,7 @@ const BAN := {
 	"lamp": ["New: Kuthu Vilakku", "Each match next to the lamp lights a wick. Light all 5 and it shoots fire along its row and column!", "art/a5i/lamp_5.png", null],
 	"shut": ["New: Shop Shutter", "The shutter opens for 2 moves, then closes for 2. Closed crackers can't be moved or blasted.", "art/a5i/shut_c.png", null],
 	"eleph": ["New: Temple Elephant", "Match next to the elephant to feed it bananas. 4 bananas and it sprays water down its columns!", "art/a5i/eleph_4.png", null],
-	"conv": ["New: Pushcart Belt", "This row slides one step after every move. Plan your matches!", "art/a5i/banana.png", null],
+	"conv": ["New: Pushcart Belt", "This row slides one step after every move. Plan your matches!", "art/a5i/belt.png", null],
 	"smoke": ["New: Smoke", "Smoke spreads to a new cracker every move you don't clear any. Clear it all!", "art/a5i/smoke_1.png", null],
 	"mayil": ["Mayil Matchbox!", "Legendary! Tap it to clear the 2 biggest colours on the board, or swap it to choose one of them.", "art/toy/mayil.png", null]}
 
@@ -4842,6 +4842,62 @@ func _dev(a: Dictionary) -> void:
 					else:
 						game.act(h.r, h.c, h.dr, h.dc)
 		print("AUTO done played=", played)
+		get_tree().quit()
+	elif t == "combotest":
+		# 10 Dec: COMBO LAG CHECK - every combo pair on several board kinds; per combo: worst frame (ms), worst
+		# board script time (logic + draw, ms), most sparks (fx) and breakable pieces on screen
+		open_modal(L_card.root, false)
+		var lvs: Array = String(a.get("lvs", "70,90,49,44,18,130")).split(",")
+		var kinds := {"rocket": 6, "bomb": 10, "matchbox": 14, "chakra": 8}
+		var pairs := [["rocket", "chakra"], ["rocket", "rocket"], ["rocket", "bomb"], ["bomb", "bomb"], ["bomb", "chakra"], ["chakra", "chakra"], ["matchbox", "rocket"], ["matchbox", "bomb"], ["matchbox", "chakra"], ["matchbox", "matchbox"]]
+		if a.has("pairs"):
+			pairs = []
+			for pp in String(a.pairs).split(","):
+				pairs.append(pp.split("+"))
+		for lvs_i in lvs:
+			for pr in pairs:
+				start(int(lvs_i) - 1)
+				await get_tree().create_timer(2.2).timeout
+				for i in 2:
+					if L_ban and L_ban.root.visible:
+						ban_done()
+					await get_tree().create_timer(0.4).timeout
+				# two side-by-side cracker cells near the middle
+				var pr_r := -1
+				var pr_c := -1
+				for rr in range(game.R / 2 - 2, game.R):
+					for cc in range(game.C - 1):
+						var e1 = game.b[rr][cc]
+						var e2 = game.b[rr][cc + 1]
+						if e1 != null and e2 != null and not e1.has("ob") and not e2.has("ob") and e1.k < 6 and e2.k < 6:
+							pr_r = rr
+							pr_c = cc
+							break
+					if pr_r >= 0:
+						break
+				if pr_r < 0:
+					continue
+				game.b[pr_r][pr_c].k = kinds[pr[0]]
+				game.b[pr_r][pr_c + 1].k = kinds[pr[1]]
+				await get_tree().create_timer(0.3).timeout
+				CMGame.PERF.clear()
+				var worst_frame := 0.0
+				var max_fx := 0
+				var max_p := 0
+				var last := Time.get_ticks_usec()
+				game.combo(pr_r, pr_c, pr_r, pr_c + 1)
+				var t_end := Time.get_ticks_usec() + 3200000
+				while Time.get_ticks_usec() < t_end:
+					await get_tree().process_frame
+					var now := Time.get_ticks_usec()
+					worst_frame = maxf(worst_frame, (now - last) / 1000.0)
+					last = now
+					max_fx = maxi(max_fx, game.fx.size())
+					if game.brk:
+						max_p = maxi(max_p, game.brk.P.size())
+				var lg: Array = CMGame.PERF.get("logic", [0, 0, 0])
+				var dr: Array = CMGame.PERF.get("board_draw", [0, 0, 0])
+				print("COMBO lv%s %s+%s frame=%.1fms logic=%.1fms draw=%.1fms fx=%d pieces=%d" % [lvs_i, pr[0], pr[1], worst_frame, lg[2] / 1000.0, dr[2] / 1000.0, max_fx, max_p])
 		get_tree().quit()
 	elif t == "ban":
 		# 9 Dec dev: show one intro banner (key k) for a screenshot
