@@ -190,47 +190,76 @@ def basket():
         jas_flower(img, x, y, 48, bud=True)
     return finish(img, "basket")
 
-# ------------------------------------------------------------------ kuthu vilakku (5 wicks; lamp_k = k wicks lit)
+# ------------------------------------------------------------------ kuthu vilakku v2 (10 Dec): slim, fits the tile,
+# polished brass (dark edges, bright centre streak, engraved rings). NO flames in the picture: the game draws live
+# flickering flames on the lit wicks. Wick tips (in 312-px image units) are in LAMP_WICKS (copied into cm_game.gd).
+LAMP_WICKS = []
+def brass(img, m, box=None):
+    bb = box or m.getbbox()
+    if bb is None:
+        return
+    x0, y0, x1, y1 = bb
+    w, h = x1 - x0, y1 - y0
+    g = Image.new("RGBA", (w, h))
+    stops = [(0.0, (120, 70, 10)), (0.18, (210, 150, 40)), (0.38, (255, 236, 150)), (0.5, (255, 250, 210)), (0.62, (240, 196, 80)), (0.85, (170, 108, 18)), (1.0, (95, 55, 8))]
+    d = ImageDraw.Draw(g)
+    for i in range(w):
+        t = i / max(1, w - 1)
+        for k in range(len(stops) - 1):
+            if stops[k][0] <= t <= stops[k + 1][0]:
+                f = (t - stops[k][0]) / (stops[k + 1][0] - stops[k][0])
+                c = tuple(int(stops[k][1][j] + (stops[k + 1][1][j] - stops[k][1][j]) * f) for j in range(3))
+                break
+        d.line([(i, 0), (i, h)], fill=c + (255,))
+    layer = canvas(); layer.paste(g, (x0, y0))
+    img.alpha_composite(Image.composite(layer, canvas(), m))
+    rim(img, m, light=(255, 255, 230), a=90, dark=(60, 30, 0), da=120, w=22)
+
+def engrave(img, y, x0, x1):
+    d = ImageDraw.Draw(img)
+    d.line([(x0, y), (x1, y)], fill=(110, 60, 5, 200), width=7)
+    d.line([(x0, y + 7), (x1, y + 7)], fill=(255, 240, 170, 170), width=4)
+
 def lamp(lit):
+    global LAMP_WICKS
     img = canvas()
     cx = N / 2
-    brass0, brass1 = (255, 214, 110), (176, 112, 20)
-    def part(m):
-        fill_mask(img, m, brass0, brass1, vertical=False)
-        rim(img, m, a=150, da=110, w=36)
-    # base (wide round foot, two tiers)
-    part(mask_ell([cx - 330, N * 0.84, cx + 330, N * 0.95]))
-    part(mask_poly([(cx - 300, N * 0.88), (cx + 300, N * 0.88), (cx + 220, N * 0.8), (cx - 220, N * 0.8)]))
-    part(mask_ell([cx - 220, N * 0.76, cx + 220, N * 0.84]))
-    # stem with rings
-    part(mask_rr([cx - 48, N * 0.38, cx + 48, N * 0.8], 30))
-    for yy in (0.46, 0.56, 0.66, 0.74):
-        part(mask_ell([cx - 90, N * yy - 26, cx + 90, N * yy + 26]))
-    # the oil bowl with 5 spouts
-    bowl_y = N * 0.36
-    part(mask_ell([cx - 400, bowl_y - 70, cx + 400, bowl_y + 80]))
-    part(mask_poly([(cx - 400, bowl_y), (cx + 400, bowl_y), (cx + 250, bowl_y + 150), (cx - 250, bowl_y + 150)]))
-    oil = mask_ell([cx - 340, bowl_y - 45, cx + 340, bowl_y + 40])
-    fill_mask(img, oil, (140, 80, 20), (90, 50, 10))
-    spouts = []
+    def E(x0, y0, x1, y1):
+        return mask_ell([cx + x0 * N, y0 * N, cx + x1 * N, y1 * N])
+    def P(pts):
+        return mask_poly([(cx + x * N, y * N) for x, y in pts])
+    # foot: wide round base in two tiers
+    brass(img, E(-0.3, 0.86, 0.3, 0.97))
+    brass(img, P([(-0.27, 0.9), (0.27, 0.9), (0.19, 0.8), (-0.19, 0.8)]))
+    brass(img, E(-0.2, 0.77, 0.2, 0.84))
+    engrave(img, 0.865 * N, cx - 0.24 * N, cx + 0.24 * N)
+    # stem with bulbs and rings
+    brass(img, P([(-0.045, 0.79), (0.045, 0.79), (0.035, 0.42), (-0.035, 0.42)]))
+    for yy, rw in ((0.72, 0.09), (0.6, 0.075), (0.5, 0.085)):
+        brass(img, E(-rw, yy - 0.04, rw, yy + 0.04))
+        engrave(img, yy * N, cx - rw * 0.8 * N, cx + rw * 0.8 * N)
+    # oil bowl: a shallow dish with 5 spouts (petals) round the rim
+    brass(img, P([(-0.33, 0.33), (0.33, 0.33), (0.2, 0.44), (-0.2, 0.44)]))
+    brass(img, E(-0.36, 0.29, 0.36, 0.37))
+    oil = E(-0.3, 0.305, 0.3, 0.35)
+    fill_mask(img, oil, (130, 70, 15), (80, 40, 5))
+    LAMP_WICKS = []
     for i in range(5):
-        a = math.pi + i * math.pi / 4
-        sx, sy = cx + math.cos(a) * 430, bowl_y + math.sin(a) * 55 + 10
-        part(mask_poly([(sx - 60, sy + 10), (sx + 60, sy + 10), (sx + 30 * math.cos(a), sy - 40), (sx - 30, sy - 30)]))
-        spouts.append((sx + 10 * math.cos(a), sy - 30))
-    # the peacock-style top finial (annam)
-    part(mask_rr([cx - 26, N * 0.12, cx + 26, N * 0.32], 14))
-    part(mask_ell([cx - 80, N * 0.08, cx + 80, N * 0.2]))
-    part(mask_poly([(cx - 30, N * 0.08), (cx + 30, N * 0.08), (cx, N * 0.02)]))
-    for i, (sx, sy) in enumerate(spouts):
-        on = i < lit
-        # wick
-        ImageDraw.Draw(img).line([(sx, sy + 10), (sx, sy - 20)], fill=(250, 245, 230, 255), width=14)
-        if on:
-            flame(img, sx, sy - 18, 62)
-        else:
-            ImageDraw.Draw(img).ellipse([sx - 10, sy - 32, sx + 10, sy - 14], fill=(60, 40, 30, 255))
-    return finish(img, "lamp_%d" % lit)
+        a = math.pi * (1.0 + i / 4.0)
+        sx = cx + math.cos(a) * 0.38 * N
+        sy = 0.33 * N + math.sin(a) * 0.05 * N
+        dx = math.cos(a)
+        brass(img, P([((sx - cx) / N - 0.045, 0.335), ((sx - cx) / N + 0.045, 0.335), ((sx - cx) / N + 0.02 * dx + 0.02, 0.285 + math.sin(a) * 0.03), ((sx - cx) / N + 0.02 * dx - 0.02, 0.285 + math.sin(a) * 0.03)]))
+        wx, wy = sx + dx * 0.02 * N, 0.285 * N + math.sin(a) * 0.03 * N
+        d = ImageDraw.Draw(img)
+        d.line([(wx, wy + 8), (wx, wy - 26)], fill=(250, 244, 225, 255), width=16)
+        d.ellipse([wx - 9, wy - 38, wx + 9, wy - 20], fill=(70, 40, 25, 255) if i >= lit else (255, 200, 90, 255))
+        LAMP_WICKS.append((round(wx / S, 1), round((wy - 30) / S, 1)))
+    # the top finial: a small swan (annam) on a spike
+    brass(img, P([(-0.018, 0.29), (0.018, 0.29), (0.014, 0.13), (-0.014, 0.13)]))
+    brass(img, E(-0.06, 0.08, 0.06, 0.15))
+    brass(img, P([(-0.03, 0.09), (0.03, 0.09), (0.0, 0.03)]))
+    return finish(img, "lamp_%d" % lit, outline=11 * S)
 
 # ------------------------------------------------------------------ temple elephant (2x2 -> 624 px), hunger 4..0
 def elephant(hunger):
@@ -395,11 +424,17 @@ def smoke():
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1:
-        for f in sys.argv[1:]: globals()[f]()
+        for f in sys.argv[1:]:
+            if f == "lamp":
+                for k in range(6): lamp(k)
+                print("LAMP_WICKS", LAMP_WICKS)
+            else:
+                globals()[f]()
         raise SystemExit
     jasmine(); basket(); banana(); shutter(); smoke()
     for k in range(6):
         lamp(k)
+    print("LAMP_WICKS", LAMP_WICKS)
     for h in range(5):
         elephant(h)
     print("ok", sorted(os.listdir(OUT)))

@@ -479,7 +479,7 @@ func load_save() -> void:
 			S[k] = {}
 	S.lv = int(S.lv)
 	S.coins = int(S.coins)
-	if not RELEASE and TEST_FROM > 1 and not S.has("a5test"):
+	if not RELEASE and TEST_FROM > 1 and not S.has("a5test") and OS.get_cmdline_user_args().is_empty():
 		S.a5test = 1
 		S.agreed = true
 		S.tut = true

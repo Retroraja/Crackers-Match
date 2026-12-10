@@ -1980,7 +1980,10 @@ func _draw_over(e: Dictionary, x: float, y: float, s: float) -> void:
 		var tr := Transform2D(0.0, Vector2(x + s / 2 + sin(clock * 60.0) * o.sq * 3.0, y + s / 2)) * Transform2D(0.0, Vector2(k, 2.0 - k), 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(-x - s / 2, -y - s / 2))
 		draw_set_transform_matrix(tr)
 	if CMBrk.is_brk(t):
-		if not o.get("dying", false) and brk != null:
+		if t == "lamp":
+			if not o.get("dying", false) and brk != null:
+				_draw_lamp(o, x + s / 2, y + s / 2, s)
+		elif not o.get("dying", false) and brk != null:
 			CMBrk.draw_ob(self, brk.tex_for(o), x + s / 2, y + s / 2, s)
 	elif t == "crate" or t == "steel":
 		var im: Texture2D = IC.crate2 if (t == "steel" and o.hp > 1) else IC.crate
@@ -2860,6 +2863,55 @@ func _fire_cross(r: int, c: int) -> void:
 				if b[rr][cc] != null and not b[rr][cc].get("dead", false):
 					hit(rr, cc, {"d": 0.0, "dx": dc * 220.0, "dy": dr * 220.0})
 			return st.x > -70 and st.x < 460 and st.y > -70 and st.y < H + 70, 1.0)
+
+# ---- 10 Dec: kuthu vilakku drawn at tile size (the art fills its width) + LIVE flames on the lit wicks:
+# each flame flickers and sways on its own, a warm glow pulses round it, a newly lit wick pops up big, embers rise.
+const LAMP_WICKS := [Vector2(31.2, 81.4), Vector2(67.8, 74.8), Vector2(156.0, 72.1), Vector2(244.2, 74.8), Vector2(280.8, 81.4)]
+const LAMP_ORDER := [2, 1, 3, 0, 4]   # middle wick first, then outwards
+
+func _draw_lamp(o: Dictionary, cx0: float, cy0: float, s: float) -> void:
+	var S := s * 1.04
+	var x0 := cx0 - S / 2
+	var y0 := cy0 - S / 2 + s * 0.04
+	var lit: int = clampi(5 - int(o.hp), 0, 5)
+	draw_texture_rect(brk.TX.lamp_0, Rect2(x0, y0, S, S), false)
+	if not o.has("lt"):
+		o.lt = [-9.0, -9.0, -9.0, -9.0, -9.0]
+	for n in lit:
+		var i: int = LAMP_ORDER[n]
+		if o.lt[i] < -5.0:
+			o.lt[i] = clock
+		var p: Vector2 = Vector2(x0, y0) + LAMP_WICKS[i] / 312.0 * S
+		var age: float = clock - o.lt[i]
+		var pop := 1.0 + maxf(0.0, 0.8 * (1.0 - age / 0.3))       # a new flame pops up big, then settles
+		var fl := 1.0 + 0.16 * sin(clock * 13.0 + i * 2.1) + 0.08 * sin(clock * 29.0 + i * 5.3)
+		var h := S * 0.24 * fl * pop
+		var w := S * 0.07 * (1.0 + 0.1 * sin(clock * 17.0 + i)) * pop
+		var sway := sin(clock * 6.0 + i * 1.7) * S * 0.014
+		var tip := p + Vector2(sway, -h)
+		# glow
+		var gr := S * 0.15 * (1.0 + 0.15 * sin(clock * 9.0 + i * 3.0)) * pop
+		draw_circle(p + Vector2(0, -h * 0.35), gr * 1.6, Color(1.0, 0.62, 0.18, 0.13))
+		draw_circle(p + Vector2(0, -h * 0.35), gr, Color(1.0, 0.75, 0.3, 0.22))
+		# outer flame (orange), inner (yellow), core (white)
+		for layer in 3:
+			var k: float = [1.0, 0.68, 0.38][layer]
+			var col: Color = [Color(1.0, 0.45, 0.08, 0.95), Color(1.0, 0.8, 0.25, 0.97), Color(1.0, 0.98, 0.85, 1.0)][layer]
+			var base := p + Vector2(0, -h * 0.02 * layer)
+			var pts := PackedVector2Array()
+			var tp := base + (tip - base) * (0.55 + 0.45 * k)
+			for j in 13:
+				var a := PI * j / 12.0
+				pts.append(base + Vector2(cos(a) * w * k, sin(a) * w * k * 0.6))
+			pts.append(base + Vector2(-w * k, 0) + (tp - base) * 0.45 + Vector2(sway * 0.3, 0))
+			pts.append(tp)
+			pts.append(base + Vector2(w * k, 0) + (tp - base) * 0.45 + Vector2(sway * 0.3, 0))
+			draw_colored_polygon(pts, col)
+		# now and then an ember drifts up
+		if randf() < 0.025:
+			fx.append({"k": "spark", "x": tip.x, "y": tip.y, "vx": rnd(-15, 15), "vy": rnd(-90, -50), "col": Color("#FFB040"), "a": 0.0, "l": rnd(0.4, 0.7)})
+	if lit > 0:
+		_anim = true
 
 # ---- temple elephant (2x2): every hit = one banana fed; fed 4 times -> it sprays water along both its columns
 func _eleph_hit(BB: Dictionary, p: Array, blast_: bool) -> void:
