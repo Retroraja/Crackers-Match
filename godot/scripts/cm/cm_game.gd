@@ -2870,9 +2870,9 @@ const LAMP_WICKS := [Vector2(31.2, 81.4), Vector2(67.8, 74.8), Vector2(156.0, 72
 const LAMP_ORDER := [2, 1, 3, 0, 4]   # middle wick first, then outwards
 
 func _draw_lamp(o: Dictionary, cx0: float, cy0: float, s: float) -> void:
-	var S := s * 1.04
+	var S := s * 0.88   # 10 Dec: a little smaller so the base stays inside its own tile
 	var x0 := cx0 - S / 2
-	var y0 := cy0 - S / 2 + s * 0.04
+	var y0 := cy0 - S / 2 - s * 0.02
 	var lit: int = clampi(5 - int(o.hp), 0, 5)
 	draw_texture_rect(brk.TX.lamp_0, Rect2(x0, y0, S, S), false)
 	if not o.has("lt"):
