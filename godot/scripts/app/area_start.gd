@@ -13,6 +13,7 @@ var pic: TextureRect
 var start_area := 2
 const CAPS3 := ["“Thatha, your next step…\norders from all over Chennai!”", "Orders need space…\ntime to open the back room!", "“Orders are coming.\nLet's set up this room!”"]
 const CAPS4 := ["Orders from all over Chennai…\nthe temple festival!", "Weddings, schools, parties…\neveryone wants GHILLI crackers.", "“Our old van can do it.\nLet's fix it and start delivering!”"]
+const CAPS5 := ["Madurai, the temple city.\nOur next shop is right here!", "An old shop near the temple…\nempty, dusty, but full of promise.", "“Let's open\nMERSAL Crackers!”"]
 const CAPS := ["The first load of crackers\nis ready for Chennai!", "Chennai.  Bunder Street,\nwhere the big city buys its crackers.", "“Our first shop…\na little rusty, but it's ours.”"]
 
 func play(height: float) -> void:
@@ -28,8 +29,8 @@ func play(height: float) -> void:
 	area = start_area - 1   # the notebook: steps before this area show their tick
 	super.play(height)
 	(card.get_node("a") as Label).text = "A R E A   %d" % start_area
-	(card.get_node("t") as Label).text = ["Bunder Street, Chennai", "Busy Days at GHILLI", "GHILLI Delivery Hub"][clampi(start_area, 2, 4) - 2]
-	(card.get_node("u") as Label).text = ["our first shop in the big city", "orders from all over Chennai", "deliveries all over Chennai"][clampi(start_area, 2, 4) - 2]
+	(card.get_node("t") as Label).text = ["Bunder Street, Chennai", "Busy Days at GHILLI", "GHILLI Delivery Hub", "MERSAL Crackers, Madurai"][clampi(start_area, 2, 5) - 2]
+	(card.get_node("u") as Label).text = ["our first shop in the big city", "orders from all over Chennai", "deliveries all over Chennai", "our new shop in the temple city"][clampi(start_area, 2, 5) - 2]
 	grade.visible = false
 	# a happy moment: the cheerful game music instead of the story theme, no wind
 	amb.stop()
@@ -64,7 +65,7 @@ func _slide(id: int, n: int) -> void:
 		pic.scale = Vector2.ONE
 		create_tween().tween_property(pic, "scale", Vector2.ONE * 1.06, 4.2).set_trans(Tween.TRANS_SINE))
 	t.tween_property(dim, "color:a", 0.0, 0.45)
-	var caps: Array = CAPS if start_area == 2 else (CAPS3 if start_area == 3 else CAPS4)
+	var caps: Array = CAPS if start_area == 2 else (CAPS3 if start_area == 3 else (CAPS4 if start_area == 4 else CAPS5))
 	_later(0.6, id, func(): say(caps[n - 1], id, 3.0))
 	if start_area == 3 and n == 2:
 		_sfx("story_page", 0.5, 0.6, 0.3)   # the old door creaks open

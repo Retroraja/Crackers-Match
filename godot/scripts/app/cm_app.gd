@@ -8,7 +8,7 @@ const LAY := preload("res://scripts/ui/weblayout.gd")
 # 1 Dec: closed-testing release for players: no Test button, no FPS number, no "Win now"
 const RELEASE := false
 # 9 Dec: Area 5 test build - a fresh install starts at this level (Area 4 finished). 0 = normal. Test builds only.
-const TEST_FROM := 101
+const TEST_FROM := 0
 const ICN := "res://ui/"
 
 const NAMES := ["Bijli", "Kuruvi", "Hydrogen Bomb", "Twinkling Star", "Snake Tablet", "Bullet Bomb"]
@@ -3742,19 +3742,20 @@ func street_play() -> void:
 		if street.area == 3 and street.step >= street.TASKS.size() and levels.size() > 80:
 			enter_area4()
 			return
-		toast28("Area 5, Madurai, is coming soon!" if street.area >= 4 else "Finish the builds to open Area %d!" % (street.area + 1))
+		# 10 Dec: a player who finished Area 4 before Area 5 existed moves on to Madurai here
+		if street.area == 4 and street.step >= street.TASKS.size() and levels.size() > 100:
+			enter_area5()
+			return
+		toast28("More cities are coming soon!" if street.area >= 5 else "Finish the builds to open Area %d!" % (street.area + 1))
 		return
 	open_card(mini(int(S.lv), levels.size() - 1))
 
 # areas: Area 1 = levels 1-30 (Sivakasi Street), Area 2 = levels 31-60 (Ghilli Crackers, Bunder Street, Chennai)
 func area_levels() -> Vector2i:
-	return [Vector2i(0, 30), Vector2i(30, 60), Vector2i(60, 80), Vector2i(80, 100)][clampi(street.area, 1, 4) - 1]
+	return [Vector2i(0, 30), Vector2i(30, 60), Vector2i(60, 80), Vector2i(80, 100), Vector2i(100, 130)][clampi(street.area, 1, 5) - 1]
 
 const A1_COST := [1, 2, 2, 3, 3, 4, 4, 5, 5, 6]
 func area_cap() -> int:
-	# 9 Dec: Area 5 levels (101-130) are in before the Area 5 home: after the Area 4 builds they are open to play
-	if street.area >= 4 and street.step >= street.TASKS.size():
-		return levels.size()
 	return mini(area_levels().y, levels.size())
 
 # after the Area 1 reward: switch the 3D world to the shop and play the Chennai start card
@@ -3800,8 +3801,10 @@ func dev_build_names(a: int) -> Array:
 		T = ShopArea.TASKS
 	elif a == 3:
 		T = Backroom.TASKS
-	else:
+	elif a == 4:
 		T = PicStreet.A4_TASKS
+	else:
+		T = PicStreet.A5_TASKS
 	var out: Array = []
 	for t in T:
 		out.append(String(t.n).trim_prefix("Build the "))
@@ -3811,7 +3814,7 @@ func dev_build_names(a: int) -> Array:
 func _dev_area(a: int) -> void:
 	if int(street.area) != a:
 		S.area = a
-		for k in ["end1", "end2", "end3"]:
+		for k in ["end1", "end2", "end3", "end4"]:
 			S[k] = 1 if int(k.substr(3)) < a else 0
 		street.set_area(a)
 		if a == 1:
@@ -3874,7 +3877,8 @@ func dev_area_start(a: int) -> void:
 	S.step = street.TASKS.size()
 	if a == 2: enter_area2()
 	elif a == 3: enter_area3()
-	else: enter_area4()
+	elif a == 4: enter_area4()
+	else: enter_area5()
 
 func dev_area_end(a: int) -> void:
 	_dev_area(a)
@@ -3909,6 +3913,35 @@ func enter_area4() -> void:
 	st.finished.connect(func():
 		back_skip = Callable()
 		street.set_area(4)
+		sky_layer.visible = false
+		show_screen("street")
+		home_ui.sync_in()
+		home_ui.show_home())
+	st.tree_exited.connect(cl.queue_free)
+
+# 10 Dec: after the Area 4 reward: Madurai start slides (the temple street, the old shop, "Let's open MERSAL Crackers!"),
+# then the Mersal shop home with its 10 builds
+func enter_area5() -> void:
+	S.area = 5
+	S.step4 = int(S.get("step", 0))
+	S.step = 0
+	save()
+	home_ui.home.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 60
+	add_child(cl)
+	var st := AreaStartScene.new()
+	st.start_area = 5
+	st.app = self
+	cl.add_child(st)
+	st.play(get_viewport().get_visible_rect().size.y)
+	back_skip = st._finish
+	get_tree().create_timer(1.0).timeout.connect(func():
+		street.set_area(5)
+		home_ui.sync_in())
+	st.finished.connect(func():
+		back_skip = Callable()
+		street.set_area(5)
 		sky_layer.visible = false
 		show_screen("street")
 		home_ui.sync_in()
@@ -4182,7 +4215,7 @@ func street_sfx(n: String) -> void:
 # area reward: Area 1 = 500 coins, 3 rockets, 3 chakras. Area 2 = 1000 coins, 3 matchboxes, 2 atoms.
 func area_reward() -> void:
 	var a2: bool = street.area >= 2
-	var c: int = [500, 1000, 1500, 2000][clampi(street.area, 1, 4) - 1]
+	var c: int = [500, 1000, 1500, 2000, 2500][clampi(street.area, 1, 5) - 1]
 	var k1 := "matchbox" if a2 else "rocket"
 	var k2 := "atom" if a2 else "chakra"
 	var n2 := 2 if a2 else 3
@@ -4616,7 +4649,9 @@ func _dev(a: Dictionary) -> void:
 		get_tree().quit()
 		return
 	if t == "wbuild":
-		# dev 5 Dec: wide Area 1 - one build with zoom, screenshots
+		# dev 5 Dec: wide Area 1 - one build with zoom, screenshots (10 Dec: --area=N for other areas)
+		if a.has("area"):
+			_dev_area(int(a.area))
 		home()
 		await get_tree().create_timer(1.5).timeout
 		if L_sh and L_sh.root.visible:

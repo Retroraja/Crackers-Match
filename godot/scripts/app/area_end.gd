@@ -38,17 +38,19 @@ func play(height: float) -> void:
 		u.text = "deliveries all over Chennai"
 	elif area == 4:
 		t.text = "Madurai"
-		u.text = "a call from Madurai: a new GHILLI shop · coming soon"
+		u.text = "our next shop: MERSAL Crackers"
+	elif area == 5:
+		t.text = "Coimbatore"
+		u.text = "next: POKKIRI Crackers · coming soon"
 
 func _shot(n: int) -> void:
 	shot = n
 	sid += 1
 	var id := sid
-	if area == 4:
-		# 25 Nov: Delivery Hub done: the notebook, then NEXT · Madurai (Area 5 teaser)
+	if area == 4 or area == 5:
+		# 10 Dec: no notebook any more - straight to NEXT · Madurai (Area 4) / NEXT · Coimbatore (Area 5 teaser)
 		match n:
-			1: _tick(id)
-			2: _next(id)
+			1: _next(id)
 			_: _finish()
 		return
 	if area == 3:

@@ -28,6 +28,9 @@ AREAS = {
     3: {"n": 9, "pics": [("a3p0", [0, 1, 2, 3, 4, 5, 6, 7, 8])], "sky": False},
     # Area 4 (25 Nov): GHILLI Delivery Hub, one home picture holds all 9 builds (tools/pic/a4_render.sh -> a4_pics.py)
     4: {"n": 9, "pics": [("a4p0", [0, 1, 2, 3, 4, 5, 6, 7, 8])], "sky": False},
+    # 10 Dec: Area 5 MERSAL Crackers, Madurai: one home picture, 10 builds (tools/pic/a5_pic.tscn --v=3 --step=K,
+    # colour-graded; see claude/plan-area5-shops-8dec.md)
+    5: {"n": 10, "pics": [("a5p0", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], "sky": False},
     # 5 Dec: Area 1 as ONE wide picture (all 10 builds on one screen) -> a1w.json, a1w_p0*.webp
     # camera: --area=1 --p=0,58,78 --l=-0.5,0,17 (fov 52) -> RENDER_DIR/a1w
     11: {"n": 10, "pics": [("a1w", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], "sky": True, "pre": "a1w"},

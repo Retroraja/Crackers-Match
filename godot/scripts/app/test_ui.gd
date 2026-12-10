@@ -50,8 +50,8 @@ func build(a) -> void:
 	var t := mk(card, [0, 12, 362, 34], LoseUI.txt("Test tools · Builds", "LilitaOne", 26, UISkin.TITLE))
 	var x := mk(card, [314, 10, 38, 38], _lbl("×", 22), "red")
 	app.tap(x, close)
-	for i in 4:
-		var b := mk(card, [14 + i * 85, 56, 79, 40], _lbl("Area %d" % (i + 1), 15), "white")
+	for i in 5:
+		var b := mk(card, [14 + i * 68, 56, 64, 40], _lbl("Area %d" % (i + 1), 13), "white")
 		var ai := i + 1
 		app.tap(b, func(): show_tab(ai))
 		tabs.append(b)
@@ -83,7 +83,7 @@ func build(a) -> void:
 
 func open() -> void:
 	visible = true
-	show_tab(clampi(int(app.street.area), 1, 4))
+	show_tab(clampi(int(app.street.area), 1, 5))
 
 func close() -> void:
 	visible = false

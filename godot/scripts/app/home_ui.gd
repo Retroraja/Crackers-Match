@@ -480,9 +480,9 @@ func task_icon(i: int) -> String:
 func panel() -> void:
 	var n := mini(st.step, st.TASKS.size())
 	# 23 Nov: the window's title and progress line follow the area
-	var ar := clampi(st.area, 1, 4) - 1
-	app.set_t(LB.nodes[3], ["Sivakasi Street", "GHILLI Crackers", "Order Room", "Delivery Hub"][ar])
-	app.set_t(LB.nodes[5], ["Street Progress", "Shop Progress", "Room Progress", "Hub Progress"][ar])
+	var ar := clampi(st.area, 1, 5) - 1
+	app.set_t(LB.nodes[3], ["Sivakasi Street", "GHILLI Crackers", "Order Room", "Delivery Hub", "MERSAL Crackers"][ar])
+	app.set_t(LB.nodes[5], ["Street Progress", "Shop Progress", "Room Progress", "Hub Progress", "Shop Progress"][ar])
 	var bar: Control = LB.node("bpBar")
 	app.resize_box(bar, Vector2(232.0 * n / st.TASKS.size(), bar.size.y))
 	app.set_t(LB.node("bpCnt"), "%d/%d" % [n, st.TASKS.size()])
@@ -560,7 +560,7 @@ func panel() -> void:
 		r2.visible = true
 		r2.modulate.a = 1
 		app.set_img(app.kid(r2, "img"), task_icon(st.TASKS.size() - 1))
-		app.set_t(app.kid(r2, "span"), ["Sivakasi Street is complete!", "GHILLI Crackers is open!", "The order room is ready!", "Deliveries all over Chennai!"][clampi(st.area, 1, 4) - 1])
+		app.set_t(app.kid(r2, "span"), ["Sivakasi Street is complete!", "GHILLI Crackers is open!", "The order room is ready!", "Deliveries all over Chennai!", "MERSAL Crackers is open!"][clampi(st.area, 1, 5) - 1])
 		app.kid(r2, "button").visible = false
 
 # ---------------------------------------------------------------- while building
@@ -611,6 +611,8 @@ func _area_won_show() -> void:
 			app.enter_area3()
 		elif st.area == 3 and app.levels.size() > 80:
 			app.enter_area4()
+		elif st.area == 4 and app.levels.size() > 100:
+			app.enter_area5()
 		else:
 			show_home())
 

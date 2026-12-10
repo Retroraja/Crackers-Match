@@ -172,8 +172,23 @@ const A4_TASKS := [
 	{"n": "Marina Party Delivery", "c": 4, "ic": "🎉", "kind": "lamp", "place": "marina"},
 ]
 
+# Area 5 (10 Dec): MERSAL Crackers, Madurai, levels 101-130 (24 normal + 5 Hard x2 + Super Hard x3 = 37 diyas).
+# One home picture (a5.json, tools/pic/a5_pic.tscn --v=3); builds pop in with a gold glow + sparkle like Area 4.
+const A5_TASKS := [
+	{"n": "Clear the Old Shop", "c": 2, "ic": "🧹", "kind": "farm"},
+	{"n": "New Roof Tiles", "c": 3, "ic": "🏠", "kind": "house"},
+	{"n": "Paint the Walls", "c": 3, "ic": "🎨", "kind": "house"},
+	{"n": "Red Pillars", "c": 3, "ic": "🏛", "kind": "house"},
+	{"n": "MERSAL Signboard", "c": 4, "ic": "🪧", "kind": "lamp"},
+	{"n": "Glass Counter", "c": 4, "ic": "💰", "kind": "stall"},
+	{"n": "Cracker Racks", "c": 4, "ic": "🧨", "kind": "stall"},
+	{"n": "Display + Pushcart", "c": 4, "ic": "🛒", "kind": "stall"},
+	{"n": "Garlands + Lanterns", "c": 5, "ic": "🌼", "kind": "lamp"},
+	{"n": "Grand Opening", "c": 5, "ic": "🎆", "kind": "lamp"},
+]
+
 func set_area(a: int) -> void:
-	if a == area or a < 1 or a > 4:
+	if a == area or a < 1 or a > 5:
 		return
 	area = a
 	if a == 1:
@@ -183,6 +198,8 @@ func set_area(a: int) -> void:
 		TASKS = ShopArea.TASKS.duplicate(true)
 	elif a == 4:
 		TASKS = A4_TASKS.duplicate(true)
+	elif a == 5:
+		TASKS = A5_TASKS.duplicate(true)
 	else:
 		TASKS = Backroom.TASKS.duplicate(true)
 		for i in TASKS.size():
@@ -459,7 +476,7 @@ func run_next() -> void:
 				_wide_build(i, T)
 				return
 			_pop(i)
-			if area == 4:
+			if area >= 4:
 				_gold_glow(site_of(i))
 			sfx.emit("bk:%s:%.2f" % [kind_of(T), tot / SPEED])
 			after(tot, _task_finished)
