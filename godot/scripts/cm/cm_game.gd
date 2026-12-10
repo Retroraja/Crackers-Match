@@ -4302,6 +4302,19 @@ func hint_move(plain: bool = false):
 					best = {"r": r, "c": c, "dr": d[0], "dc": d[1]}
 	return best
 
+# 10 Dec: two specials side by side (for the one-time combo hand); null if none
+func special_pair():
+	for r in R:
+		for c in C:
+			var e = at2(r, c)
+			if e == null or stuck(e) or e.k < 6:
+				continue
+			for d in [[0, 1], [1, 0]]:
+				var f = at2(r + d[0], c + d[1])
+				if f != null and not stuck(f) and f.k >= 6:
+					return {"r": r, "c": c, "dr": d[0], "dc": d[1]}
+	return null
+
 # a swap that makes only a plain line of 3 (no square, no special)
 func _plain_move():
 	var out: Array = []

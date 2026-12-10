@@ -2835,13 +2835,23 @@ func _ticker() -> void:
 		if int(cur) == 0:
 			want = int(L.moves) - game.moves < 3
 		else:
-			# 10 Dec: the combo hand (level 10) only for a player who has never made a combo
-			want = (L.get("teach") != null or (L.get("combo") != null and not S.seen.has("combo_done"))) and int(L.moves) - game.moves < 1
+			# 10 Dec: lesson levels only; the combo hand is no longer tied to level 10 (see below)
+			want = L.get("teach") != null and int(L.moves) - game.moves < 1
 		# level 1: the hand shows straight away for the first move, then after a short pause
 		var wait := 0.3 if (int(cur) == 0 and game.moves == int(L.moves)) else 0.9
 		if want and idle > wait:
 			show_hand(game.hint_move())
 			return
+		# 10 Dec: the FIRST time a player has two specials side by side (any level), the hand shows the swap once.
+		# Never again after that, and never for a player who has already made a combo.
+		if not S.seen.has("combo_done") and not S.seen.has("combo_hand") and idle > 1.2 and not (L.get("teach") != null and game.moves == int(L.moves)):
+			var pr = game.special_pair()
+			if pr != null:
+				S.seen["combo_hand"] = 1
+				save()
+				toast28("Swap two specials together for a COMBO!", 208.0)
+				show_hand(pr)
+				return
 	if idle > 10.0:
 		game.show_hint()
 
