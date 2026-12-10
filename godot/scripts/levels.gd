@@ -266,6 +266,50 @@ const OPEN_ROWS := {
 	100: ["........", "........", "...ddddd", "..d##ddd", ".g####gd", "gg####XX", "ggg##XXX", "ggXXXXXX", "gXXXXXXX"],
 }
 
+# 10 Dec: every board that missed a board rule, re-laid (tools: /tmp fix_rules.py logic, see claude/next-build-list).
+# 9 First Cabinets (open 5x5 top, 66% free, the 2 cabinets low at the sides inside crates) and
+# 82 Order Board (open 4x4+, 62% free, the 4 cabinets in the corners, steel/gold between).
+const HAND_ROWS := {
+	9: ["........", "........", "....1...", "........", "........", "cc....cc", "cKk..Kkc", "ckk..kkc", "cccggccc"],
+	82: ["........", "........", "........", "........", "Kk....Kk", "kk....kk", "KkxXxXKk", "kkggggkk", "########"],
+	3: ["........", "........", "........", "........", "........", "wwooooww", "ccoooocc", "cccccccc", "########"],
+	6: ["........", "x.......", "xxvxx2vx", "gggggggg", "gggggggg", "xxgg..gg", "xxgg..gg", "xxgg..gg", "xxxxxxxx"],
+	13: ["...#....", "...#....", "ww1#.1..", "ccw#....", "ccc##...", "wwc##w..", "www##c..", "www..cww", "www..wcc"],
+	17: ["........", "........", ".....#..", ".....#..", "ww#..#ww", "pp....ww", "pp....pp", "pp....pp", "pppppppp"],
+	21: ["........", "#......#", "##....##", "##....##", "###.w###", "##.wwc##", "#.wwsss#", "wwsssss.", "wsssssss"],
+	26: ["v......v", "........", "........", "....KkKk", "....kkkk", "..KkKkKk", "..kkkkkk", "XgXXxxxx", "Xgxxxxxx"],
+	32: ["...##...", "...##...", "p..##..p", "ppp##ppp", "ppp##ppp", "ggg.#ggg", ".g..#pgp", "gggggggg", "gggggggg"],
+	34: ["........", "#......#", "##....##", "##....##", "##....##", "#mmmm..#", ".XXXXXx.", "xxxxxxxX", "xXXXXxxx"],
+	41: ["........", "#Xx...x#", "##Xtte##", "###ee###", "##eeee##", "....eee#", ".gggxXXe", "ggg.XXxx", "g...Xgxx"],
+	48: ["#..#.##.", "#.....#.", "#p....#p", ".p.....p", ".p.....p", "pppppppp", "pppppppp", "pppppppg", "xggggggg"],
+	55: ["........", "#......#", "##.14.##", "##....##", "##pppp##", "#pppppp#", "pppppppp", "pppppppp", "gggggggg"],
+	56: ["###..###", "##....##", "#.vddv.#", "d..dd..d", "dd....dd", "gggggggg", "dXggggXX", "xxggggxX", "xxXXXXxx"],
+	58: ["........", "........", "...#....", ".gc#..g.", "ggx##ggx", "cxc##.xc", "ccc##ccw", "xxccwcxx", "xxxxxxxx"],
+	60: ["s.......", "sss12...", "ssss....", "ssss....", "gggggggg", "sgsgsgsg", "gsgsgsgs", "gggggggg", "########"],
+	61: ["........", "........", "..t..t..", "pp....pp", "pp....pp", "pp....pp", "pp....pp", "xXXXXXXx", "xxxXXxxx"],
+	63: ["........", "X......X", "ssssssss", "sss##sss", "ss####ss", "gg##..gg", "ggg#.ggg", "XXgggggg", "XXXX..gg"],
+	65: ["...##...", "X34##...", "eee##eee", "eee##eee", "ege##ege", "ggg.#ggg", "ggg.#gXg", "gggggXXX", "gg.ggXXX"],
+	66: ["........", "........", "Ukv....v", "kk......", "UkUkUk..", "kkkkkk..", "xxxxxxxx", "########", "########"],
+	67: ["........", "........", ".....#..", "n....#nn", "nn....nn", "nn#..#.n", "gg#gg#gg", "xxxxxxxx", "gggggggg"],
+	69: ["#.#....#", "#......#", "#......#", ".ff.....", ".ffffff.", "ffffffff", "gggggggg", "XXXXXXgg", "xxxxXXXX"],
+	73: ["........", "pp....pp", "pp....pp", "pp....pp", "###pp###", "###pp###", "##gggg##", "#gXgXgg#", "XxxxxXxx"],
+	75: ["....ssss", "...24sss", "....ssss", "....#sss", "sg####gs", "gg####gg", "XXg##ggg", "xxggggXX", "xxxxxxxx"],
+	76: ["........", "........", "..v..v..", "xx....xx", "xx....xx", "xx....xx", "xx....xx", "xxxxxxxx", "########"],
+	78: ["...##...", "...##...", "X..##..X", "Ukx##XUk", "kkx##xkk", "....#xxx", "....#XXX", "gggggggg", "gggggggg"],
+	79: ["#..#.##.", "#..#..#.", "#ee.e.#.", "eeeXeeee", "eeee....", "Xggggggg", "XXXggggg", "xxXX.ggg", "xxxxxxXg"],
+	80: ["........", "...14..d", "....dddd", "....#ddd", "dg####gd", "gg####XX", "ggg##XXX", "ggXXXXXX", "gXXXXXXX"],
+	83: ["...##...", "xx.##..x", "nnn##nnn", "nnn##nnn", "ggg##ggg", "....#xxx", "ggg.#ggg", "gggggggg", "gggggggg"],
+	84: ["........", "........", ".....#..", "f....#ff", "ff....ff", "ff#..#.f", "gg#gg#gg", "xxxxxxxx", "gggggggg"],
+	85: ["........", "s..12..s", "ssssssss", "sg.g.gsg", "xXggggxX", "xXggggxX", "XxggggXx", "XXXxXxXX", "########"],
+	86: [".v......", "......v.", ".......e", "....eeee", "....eeee", "e.eeeeee", "ggggggxx", "ggxxxxxx", "########"],
+	89: ["........", "#......#", "##....##", "##....##", "##ffff##", "#ffffff#", "fggggggf", "XXXXXxgg", "xxxxxxxX"],
+	94: ["#..#.##.", "#..#..#.", "#...s.#s", "....ssss", "....ssss", "....ssss", "ggggggXX", "ggXXXXxx", "XXxxxxxx"],
+	95: ["...##...", ".13##...", "nnn##nnn", "ngn##ngn", "xgg#.ggg", "xXg#.ggg", "Xxx#.ggg", "xXxggggg", "XXXggXXg"],
+	96: [".v......", "......v.", ".......d", "....dddd", "....dddd", "d.dddddd", "ggggggxx", "ggxxxxxx", "########"],
+	99: ["###..###", "##....##", "#..pp..#", "pXpppp.p", "pppp....", "gXgggggg", "pXXggggg", "xxXX.ggg", "xxxxxXXg"],
+	100: ["........", "...24..d", "....dddd", "....#ddd", "dg####gd", "gg####XX", "ggg##XXX", "ggXXXXXX", "gXXXXXXX"],
+}
+
 static func all() -> Array:
 	var L: Array = base()
 	# Area 1 board shapes (item 10): 13 two islands = U shape (item 11), 17 pillars (2 short columns of no-cells), 22 ring, 27 skyline.
@@ -313,6 +357,9 @@ static func all() -> Array:
 	L[3].intro = L[3].get("intro", []) + ["blast"]
 	for lv in OPEN_ROWS:
 		L[lv - 1].rows = OPEN_ROWS[lv]
+	# 10 Dec: the two boards the tool could not re-lay, done by hand with the same rules
+	for lv in HAND_ROWS:
+		L[lv - 1].rows = HAND_ROWS[lv]
 	# 7 Dec combo lever d: every 5th level starts with two specials side by side (a free combo to open with)
 	var pairs := ["14", "12", "34", "13", "24"]
 	for i in range(4, L.size(), 5):
