@@ -1353,9 +1353,11 @@ func _on_meter(n: int) -> void:
 		mRew = mk28()
 		meter_ui(m_need())
 		sfx.play("swoosh", 0.4, 1.6)
-		if not S.seen.has("meter_done"):
+		if not S.seen.has("meter_done") and not S.seen.has("meter_shown"):
 			_meter_rep = false
 			_after(0.7, meter_demo)
+		elif S.seen.has("meter_shown"):
+			_meter_rep = true   # 10 Dec: no more meter hand after the first lesson
 
 # 18 Nov: the meter gave rewards too often. Each fill in a level needs 50% more than the last, at most 2 rewards
 # per level, and mostly Rocket / Bomb; Chakra and Colour Matchbox are rare.
@@ -1605,6 +1607,10 @@ func meter_demo() -> void:
 	# 25 Nov: a little lower, under the Cracker meter (it covered the meter at y 150)
 	toast28("Drag the cracker onto the board!", 208.0)
 	_drag_demo_from(G.node("mRew"), mRew, true)
+	# 10 Dec: the lesson is shown on the first full meter only (plus its 5 s repeat in that level); later levels
+	# never show the hand again, even if the player has not used a meter cracker yet
+	S.seen["meter_shown"] = 1
+	save()
 
 var demo_tw: Tween
 func stop_demo() -> void:
