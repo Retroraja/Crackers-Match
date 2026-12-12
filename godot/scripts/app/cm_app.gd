@@ -3999,7 +3999,8 @@ func _area5_slides() -> void:
 		home_ui.sync_in())
 	st.finished.connect(func():
 		back_skip = Callable()
-		street.set_area(5)
+		if street.area != 5:   # 12 Dec: already set while the slides played; setting it again blanked the street (cream flash)
+			street.set_area(5)
 		sky_layer.visible = false
 		show_screen("street")
 		home_ui.sync_in()
@@ -5204,6 +5205,9 @@ func _dev(a: Dictionary) -> void:
 			for k in [3.0, 10.5, 13.0]:
 				get_tree().create_timer(k).timeout.connect(func(): get_viewport().get_texture().get_image().save_png("%s-%04.1f.png" % [a.shots, k]))
 		play_area_end(func():
+			if a.has("full") and int(a.get("area", "1")) == 4:
+				enter_area5()
+				return
 			home_ui._area_won_show()
 			if a.has("shots"):
 				for k in [0.3, 1.5, 3.0, 5.0]:
