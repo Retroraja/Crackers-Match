@@ -3946,6 +3946,45 @@ func enter_area5() -> void:
 	S.step = 0
 	save()
 	home_ui.home.visible = false
+	# 12 Dec: the Tamil Nadu map film first (lorry Chennai -> Madurai), then the Madurai slides
+	_video_clip("res://video/map5.ogv", _area5_slides)
+
+# 12 Dec: a short full-screen film; tap anywhere (after 1 s) or Back skips it. Music keeps playing.
+func _video_clip(path: String, then: Callable) -> void:
+	var cl := CanvasLayer.new()
+	cl.layer = 61
+	add_child(cl)
+	var root := ColorRect.new()
+	root.color = Color.BLACK
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cl.add_child(root)
+	var vp := VideoStreamPlayer.new()
+	vp.stream = load(path)
+	vp.expand = true
+	vp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vp)
+	var ended := [false]
+	var t0 := Time.get_ticks_msec()
+	var end := func():
+		if ended[0]:
+			return
+		ended[0] = true
+		back_skip = Callable()
+		then.call()
+		var tw := create_tween()
+		tw.tween_property(root, "modulate:a", 0.0, 0.35)
+		tw.tween_callback(func():
+			vp.stop()
+			cl.queue_free())
+	vp.finished.connect(end)
+	root.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed and Time.get_ticks_msec() - t0 > 1000:
+			end.call())
+	back_skip = end
+	vp.play()
+
+func _area5_slides() -> void:
 	var cl := CanvasLayer.new()
 	cl.layer = 60
 	add_child(cl)
@@ -5129,6 +5168,10 @@ func _dev(a: Dictionary) -> void:
 				get_tree().create_timer(tk).timeout.connect(func(): get_viewport().get_texture().get_image().save_png("%s-%04.1f.png" % [a.shots, tk]))
 		if a.has("quit"):
 			get_tree().create_timer(float(a.get("after", 20.0))).timeout.connect(get_tree().quit)
+	elif t == "enter5":
+		# dev: the Area 4 -> 5 move (map film, then the Madurai slides)
+		await get_tree().create_timer(1.0).timeout
+		enter_area5()
 	elif t == "areaend":
 		# dev / preview video: Area 1 fully built, then the end scene, then quit
 		open_modal(L_card.root, false)
@@ -5137,11 +5180,13 @@ func _dev(a: Dictionary) -> void:
 		S.step = 99
 		S.end1 = 0
 		show_screen("street")
-		if a.get("area", "1") == "2" or a.get("area", "1") == "3":
+		if a.get("area", "1") in ["2", "3", "4", "5"]:
 			var ar := int(a.area)
 			S.end1 = 1
 			S.end2 = 0 if ar == 2 else 1
-			S.end3 = 0
+			S.end3 = 0 if ar <= 3 else 1
+			S.end4 = 0 if ar <= 4 else 1
+			S.end5 = 0
 			S.area = ar
 			street.set_area(ar)
 			if street is PicStreet:
