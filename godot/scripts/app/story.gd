@@ -459,6 +459,12 @@ func _title(id: int) -> void:
 	var c := card
 	c.modulate.a = 0.0
 	c.get_node("t").position.y = 52
+	# 12 Dec: long titles ("MERSAL Crackers, Madurai") were cut at the screen edge -> shrink to fit with a margin
+	var tl: Label = c.get_node("t")
+	var ls: LabelSettings = tl.label_settings.duplicate()
+	while ls.font_size > 24 and ls.font.get_string_size(tl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x > 356.0:
+		ls.font_size -= 1
+	tl.label_settings = ls
 	var ct := _tw()
 	ct.tween_property(c, "modulate:a", 1.0, 0.8).set_delay(0.3)
 	ct.parallel().tween_property(c.get_node("t"), "position:y", 40.0, 1.0).set_delay(0.3)
