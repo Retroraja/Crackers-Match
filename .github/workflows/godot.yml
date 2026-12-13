@@ -77,8 +77,11 @@ jobs:
           ls -la build
           # Play Store file (AAB), same key, same package
           sed -i 's/^gradle_build\/export_format=0/gradle_build\/export_format=1/' export_presets.cfg
+          # 13 Dec: the AAB is ALWAYS the Play version - no test tools (RELEASE true, TEST_FROM 0). The APK keeps them.
+          sed -i 's/^const RELEASE := false/const RELEASE := true/; s/^const TEST_FROM := [0-9]*/const TEST_FROM := 0/' scripts/app/cm_app.gd
+          grep -n "^const RELEASE\|^const TEST_FROM" scripts/app/cm_app.gd
           ../godot-bin --headless --path . --export-release "Android" build/CrackersMatchGodot.aab
-          git checkout export_presets.cfg
+          git checkout export_presets.cfg scripts/app/cm_app.gd
           ls -la build
       - name: Publish download
         env:
