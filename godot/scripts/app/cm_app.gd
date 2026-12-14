@@ -416,7 +416,7 @@ func _weak_phone() -> bool:
 		return true
 	var mem := OS.get_memory_info()
 	var phys: int = mem.get("physical", 0)
-	if phys > 0 and phys < 4800000000:
+	if phys > 0 and phys < 3500000000:   # 14 Dec: only 2-3 GB phones; 4 GB phones go by GPU + fps check
 		return true
 	var gpu := RenderingServer.get_video_adapter_name().to_lower()
 	for w in ["mali-g52", "mali-g51", "mali-g31", "mali-g57 mc2", "mali-t", "powervr", "adreno (tm) 5", "adreno (tm) 4"]:
