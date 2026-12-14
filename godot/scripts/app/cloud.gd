@@ -90,6 +90,7 @@ func _on_loaded(snap) -> void:
 		app.ask("Load your saved progress?", "Your Google account has Level %d. This phone has Level %d." % [cl + 1, me + 1], "Keep this phone", "Load Level %d" % (cl + 1), func():
 			_use(j), func():
 			push())
+		app.ask_box.locked = true
 	else:
 		push()
 

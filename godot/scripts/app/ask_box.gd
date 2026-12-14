@@ -8,6 +8,7 @@ var lay := WebLayout.new()
 var n := {}
 var _yes: Callable
 var _no: Callable
+var locked := false  # 14 Dec: true = only the buttons close it (cloud load choice)
 
 func mk(parent: Control, r: Array, box = null, t = null, name := "") -> Control:
 	var d := {"i": 0, "id": name, "tag": "div", "r": r, "op": 1}
@@ -47,12 +48,15 @@ func build(parent: Control, app) -> void:
 	app.tap(one, func(): _close(_no))
 	app.tap(yes, func(): _close(_yes))
 	app.tap(n.card, func(): pass)
-	app.tap(dim, func(): _close(_no))
+	app.tap(dim, func():
+		if not locked:
+			_close(_no))
 
 # two buttons (green "no" keeps you here, red "yes" does the action), or one green button when yes_txt is ""
 func ask(title: String, body: String, no_txt: String, yes_txt: String, on_yes: Callable, on_no := Callable()) -> void:
 	_yes = on_yes
 	_no = on_no
+	locked = false
 	(n.t.get_node("txt") as Label).text = title
 	(n.b.get_node("txt") as Label).text = body
 	var two := yes_txt != ""
@@ -105,4 +109,5 @@ func _close(f: Callable) -> void:
 
 # Android back = the green / safe button
 func back() -> void:
-	_close(_no)
+	if not locked:
+		_close(_no)
