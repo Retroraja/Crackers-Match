@@ -814,7 +814,9 @@ func spark(x: float, y: float, n: int, col, sp: float = 330.0, up: float = 60.0)
 
 func spark2(x: float, y: float, n: int, cols: Array, sp: float, life: float = 0.0) -> void:
 	# 10 Dec combo lag: fewer new sparks when the screen is already full of them (big combos)
-	var L := fx.size()
+	var L := fx.size() * (2 if lite else 1)   # 14 Dec: weak phones (lite) cut sooner
+	if lite:
+		n = maxi(1, n / 2)
 	if L > 420:
 		n = maxi(1, n / 4)
 	elif L > 260:
@@ -1942,8 +1944,9 @@ func _draw2() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			keep.append(f)
 	fx = keep + fx
-	if fx.size() > 600:
-		fx = fx.slice(fx.size() - 600)   # 10 Dec combo lag: was 900
+	var fxcap := 300 if lite else 600   # 14 Dec: weak phones hold half the sparks
+	if fx.size() > fxcap:
+		fx = fx.slice(fx.size() - fxcap)   # 10 Dec combo lag: was 900
 	if flash > 0.02:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, flash * 0.75))
 

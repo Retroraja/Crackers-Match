@@ -397,6 +397,9 @@ func _hold(tex: Texture2D, x: float, y: float, s: float, d: float) -> Dictionary
 # 10 Dec combo lag: a busy board (many pieces already flying) gets fewer new pieces per break
 func budget(n: int) -> int:
 	var L := P.size() + A.size()
+	if g and g.lite:   # 14 Dec: weak phones get half the flying pieces
+		n = maxi(1, n / 2)
+		L *= 2
 	if L > 260:
 		return maxi(1, n / 4)
 	if L > 160:
