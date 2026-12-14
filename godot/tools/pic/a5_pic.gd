@@ -19,6 +19,8 @@ func put(path: String, pos: Vector3, s := 1.0, rot_y := 0.0) -> Node3D:
 	return o
 
 func person(kind: String, pos: Vector3, rot_y: float, anim := "idle") -> void:
+	if A.has("nopeople"):
+		return
 	var o := put("a2/people/character-" + kind, pos, 2.5, rot_y)
 	var ap: AnimationPlayer = o.find_child("AnimationPlayer", true, false)
 	if ap and ap.has_animation(anim):
