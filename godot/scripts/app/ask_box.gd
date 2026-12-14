@@ -62,6 +62,11 @@ func ask(title: String, body: String, no_txt: String, yes_txt: String, on_yes: C
 	(n.no.get_node("txt") as Label).text = no_txt
 	(n.one.get_node("txt") as Label).text = no_txt
 	(n.yes.get_node("txt") as Label).text = yes_txt
+	# 14 Dec: long texts (cloud "Load your saved progress?", "Keep this phone", "Load Level 121") shrink to fit the card
+	_fit(n.t.get_node("txt"), 296.0, 30)
+	_fit(n.no.get_node("txt"), 124.0, 17)
+	_fit(n.yes.get_node("txt"), 120.0, 20)
+	_fit(n.one.get_node("txt"), 168.0, 20)
 	root.visible = true
 	var c: Control = n.card
 	c.pivot_offset = c.size / 2
@@ -70,6 +75,28 @@ func ask(title: String, body: String, no_txt: String, yes_txt: String, on_yes: C
 	var tw := c.create_tween().set_parallel()
 	tw.tween_property(c, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(c, "modulate:a", 1.0, 0.15)
+
+func _fit(l: Label, maxw: float, base: int) -> void:
+	var labs: Array = [l]
+	for ch in l.get_children():
+		if ch is Label:
+			labs.append(ch)
+	for x in labs:
+		if x.label_settings and not x.has_meta("own_ls"):
+			x.label_settings = x.label_settings.duplicate()
+			x.set_meta("own_ls", 1)
+			x.set_meta("base_fs", x.label_settings.font_size)
+	var ls: LabelSettings = l.label_settings
+	if ls == null:
+		return
+	var b0: int = int(l.get_meta("base_fs", ls.font_size))
+	var w := minf(maxw, l.size.x * 0.96)
+	var sz := b0
+	while sz > 10 and ls.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + ls.outline_size > w:
+		sz -= 1
+	for x in labs:
+		if x.label_settings:
+			x.label_settings.font_size = sz
 
 func _close(f: Callable) -> void:
 	root.visible = false
