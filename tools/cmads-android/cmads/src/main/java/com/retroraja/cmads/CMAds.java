@@ -25,10 +25,10 @@ import java.util.Set;
 
 /** Rewarded video ads for Crackers Match (same behaviour as the web build's MainActivity). */
 public class CMAds extends GodotPlugin {
-    /** Google's public test unit. Swap for the real rewarded ad unit before release. */
-    private static final String REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
+    /** Live rewarded ad unit (15 Dec production). */
+    private static final String REWARDED_UNIT = "ca-app-pub-2669470259590353/3762936320";
     /** While on Google test ads, closing the ad still gives the reward so testing can continue. */
-    private static final boolean TEST_ADS = true;
+    private static final boolean TEST_ADS = false;
     private RewardedAd rewarded;
     private boolean earned;
     private boolean started;
