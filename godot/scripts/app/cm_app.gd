@@ -4259,7 +4259,11 @@ func _title_tapped() -> void:
 	street.cam_home(true)
 	home_ui.home.visible = false
 	title_s.leave()
-	get_tree().create_timer(0.9).timeout.connect(func(): home_ui.show_home())
+	get_tree().create_timer(0.9).timeout.connect(func():
+		home_ui.show_home()
+		if Cloud.fresh:
+			Cloud.fresh = false
+			home_ui.show_toast("Progress loaded!"))
 
 # the street Welcome card (first open), over the title
 func show_agree() -> void:

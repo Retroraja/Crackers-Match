@@ -16,6 +16,7 @@ var snap_c: Node
 var players_c: Node
 var _asked := false        # the sign-in tap came from the button (so we may offer to load)
 var _push_wait := false
+static var fresh := false   # a cloud save was just loaded: Home says so after the restart
 
 func start(a) -> void:
 	app = a
@@ -98,6 +99,7 @@ func _use(j: Dictionary) -> void:
 	# 17 Dec: coins bought with money on this phone before signing in are never lost
 	var mine := int(app.S.get("paid_here", 0))
 	var paid: Array = app.S.get("paid", [])
+	app.S = {"agreed": 1}
 	for k in j:
 		app.S[k] = j[k]
 	app.S.coins = int(app.S.get("coins", 0)) + mine
@@ -109,9 +111,10 @@ func _use(j: Dictionary) -> void:
 	app.S.paid = all
 	app.S.cloud = 1
 	app.save()
-	app.load_save()
-	app.home_ui.show_toast("Progress loaded!")
-	app.home()
+	# 17 Dec: start the game again from the loaded save, so name, photo, street and builds are all the loaded ones
+	fresh = true
+	signed = false
+	app.get_tree().reload_current_scene.call_deferred()
 
 # send the whole save to the cloud (after a won level, after sign-in)
 func push() -> void:
