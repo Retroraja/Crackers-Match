@@ -1854,7 +1854,7 @@ func _draw2() -> void:
 		for r in range(R - 1, -1, -1):
 			for k in C:
 				var e = b[r][k]
-				if e == null or (pass_i == 0) == e.get("top", false):
+				if e == null or e.get("hide", false) or (pass_i == 0) == e.get("top", false):
 					continue
 				var x: float = OX + k * u + e.get("sx", 0.0) * u
 				var y: float = OY + r * u - e.fy + e.get("sy", 0.0) * u
@@ -2276,7 +2276,9 @@ func go(r: int, c: int, k: int, dr: int, dc: int) -> void:
 			d_rocket(tr, tc, 0, -1, 16)
 			at(0.2, func(): snd("blast", {"v": 0.7, "rate": 1.05}))
 		elif k == 11:
-			sparkler_fork(tr, tc, -1 if tap else dr, 0 if tap else dc)
+			# 17 Dec: near the top there is no room above, so it throws down
+			var up := -1 if tr >= 3 or tr >= R - 1 - tr else 1
+			sparkler_fork(tr, tc, up if tap else dr, 0 if tap else dc)
 		elif k == 7:
 			d_pot(tr, tc, dr, dc)
 		elif k == 9:
@@ -4153,10 +4155,11 @@ func hammer2(r: int, c: int) -> void:
 			return false
 		return true, 0.3)
 
-# fx.js sparkler with the b28 "fork" shape: three straight then a fork at the end
+# 17 Dec: the Sparkler (bar and swap): it burns, throws 5 glowing sparks, each lands on a cracker and it blasts there
 func sparkler_fork(orr: int, oc: int, dr: int, dc: int) -> void:
-	snd("sparkler", {"v": 0.7})
-	var u = float(U)
+	spk_land(orr, oc, dr, dc)
+
+func spk_cells(orr: int, oc: int, dr: int, dc: int) -> Array:
 	var sx = 1 if dr != 0 else 0
 	var sy = 1 if dc != 0 else 0
 	var L: Array = []
@@ -4164,33 +4167,158 @@ func sparkler_fork(orr: int, oc: int, dr: int, dc: int) -> void:
 		var p = [orr + dr * q[0] + sy * q[1], oc + dc * q[0] + sx * q[1], q[0]]
 		if p[0] >= 0 and p[0] < R and p[1] >= 0 and p[1] < C:
 			L.append(p)
+	return L
+
+func spk_dim(amt: float, hold: float) -> void:
+	obj(func(t, dt):
+		dim = amt * minf(t / 0.12, 1.0) * (1.0 - clampf((t - hold) / 0.25, 0.0, 1.0))
+		if t >= hold + 0.25:
+			dim = 0.0
+			return false
+		return true, hold + 0.3)
+	at(hold + 0.3, func(): dim = 0.0)
+
+func spk_star_fx(tex: Texture2D, x: float, y: float, sz: float, l: float) -> void:
+	obj(func(t, dt):
+		var q: float = minf(t / l, 1.0)
+		var s: float = sz * (0.6 + 0.4 * sqrt(q))
+		draw_texture_rect(tex, Rect2(x - s / 2, y - s / 2, s, s), false, Color(1, 1, 1, 1.0 - q))
+		return q < 1.0, l + 0.02)
+
+# 16 Dec E: the sparkler burns, throws 5 glowing sparks; each lands on a cracker, lights it, and it blasts in its own tile
+func spk_land(orr: int, oc: int, dr: int, dc: int) -> void:
+	var u = float(U)
 	var x = cx(oc)
 	var y = cy(orr)
-	b[orr][oc] = null
-	pop(x, y, "#FFC62B", 1.3)
-	ring(x, y, "#FFC62B", 70, 7)
-	obj(func(t, dt):
-		var uu = minf(t / 0.14, 1.0)
-		spr(11, x + dc * 10 * uu, y + dr * 10 * uu - 10, u * 1.35, atan2(dc, -dr))
-		for k in 8:
-			var a = atan2(dr, dc) + rnd(-0.75, 0.75) * 0.3
-			var v = rnd(150, 430)
-			fx.append({"k": "spark", "x": x, "y": y, "vx": cos(a) * v, "vy": sin(a) * v, "col": Color("#FFFFFF" if k % 2 else "#FFD24A"), "a": 0.0, "l": rnd(0.2, 0.45), "g": 260.0})
-		return t < 0.55, 0.6)
+	var fw := Vector2(dc, dr)
+	var sd := Vector2(-dr, dc)
+	var L := spk_cells(orr, oc, dr, dc)
+	# near ones first, the middle of the far row last
+	L.sort_custom(func(a, b2): return _spk_ord(a, orr, oc) < _spk_ord(b2, orr, oc))
+	var glow: Texture2D = load("res://art/fx/flash_gold.png")
+	var me = b[orr][oc]
+	if me != null:
+		me.firing = true
+		me.hide = true
+	# nothing falls into the path until the last blast: the crackers above wait
+	var held: Array = []
 	for p in L:
-		var tx = cx(p[1])
-		var ty = cy(p[0])
-		at(0.08 + p[2] * 0.11, func():
+		for r in range(0, p[0]):
+			var e0 = at2(r, p[1])
+			if e0 != null and not e0.has("ob") and e0.k >= 0 and e0.k < 6 and not e0.get("firing", false):
+				e0.firing = true
+				held.append(e0)
+	var TB := 0.6                       # burns and grows
+	var GAP := 0.17                     # between two thrown sparks
+	var FLY := 0.36                     # in the air
+	var LIT := 0.22                     # lies on the cracker, burning
+	var TE: float = TB + maxi(0, L.size() - 1) * GAP + FLY + LIT   # the last blast
+	var off: float = TB + L.size() * GAP
+	spk_dim(0.32, TE + 0.1)
+	snd("sparkler", {"v": 0.9})
+	snd("sparkler", {"v": 0.8, "at": 0.8, "rate": 1.1})
+	pop(x, y, "#FFC62B", 1.3)
+	obj(func(t, dt):
+		var g: float = minf(t / TB, 1.0)
+		var out: float = clampf((t - off) / 0.22, 0.0, 1.0)
+		# a small kick back at every throw
+		var kk: float = 0.0
+		if t >= TB and t < off:
+			kk = 1.0 - fmod(t - TB, GAP) / GAP
+		var sz: float = u * (1.35 + 0.65 * g * (2.0 - g)) * (1.0 + 0.1 * kk)
+		var mid := Vector2(x, y) - fw * 5.0 * kk
+		var tipc: Vector2 = mid + fw * sz * 0.3
+		var gs: float = sz * (1.0 + 0.12 * sin(t * 50.0))
+		draw_texture_rect(glow, Rect2(tipc - Vector2(gs, gs) / 2, Vector2(gs, gs)), false, Color(1, 1, 1, (0.5 + 0.5 * g) * (1.0 - out)))
+		spr(11, mid.x, mid.y, sz, atan2(dc, -dr) + sin(t * 75.0) * 0.05 * g, 1.0, 1.0 - out)
+		if out <= 0.0:
+			for k in (2 if lite else 5):
+				var a = atan2(dr, dc) + rnd(-1.1, 1.1)
+				var v = rnd(90, 230)
+				var tp: Vector2 = mid + fw * sz * 0.3 + sd * sz * 0.2 * (k % 3 - 1)
+				fx.append({"k": "spark", "x": tp.x, "y": tp.y, "vx": cos(a) * v, "vy": sin(a) * v, "col": Color(["#FFFFFF", "#FFD24A", "#FF9A2A"][randi() % 3]), "a": 0.0, "l": rnd(0.18, 0.36), "g": 300.0, "w": 2.0})
+		return out < 1.0, off + 0.25)
+	for i in L.size():
+		var p: Array = L[i]
+		var last: bool = i == L.size() - 1
+		var to := Vector2(cx(p[1]), cy(p[0]))
+		var t0: float = TB + i * GAP
+		at(t0, func():
+			snd("swoosh", {"v": 0.4, "rate": 1.5})
+			_spk_throw(glow, Vector2(x, y) + fw * u * 0.55, to, FLY, (1.0 if i % 2 == 0 else -1.0)))
+		# it lands: the cracker jumps and glows, sparks splash up from the tile
+		at(t0 + FLY, func():
+			snd("sparkler", {"v": 0.5, "rate": 1.6, "cut": 0.16, "off": 0.3})
+			var e = at2(p[0], p[1])
+			if e != null and not e.has("ob"):
+				e.shakeT = LIT + 0.05
 			obj(func(t, dt):
-				var w = minf(t / 0.1, 1.0)
-				var X = x + (tx - x) * w
-				var Y = y + (ty - y) * w
-				draw_line(Vector2(X - (tx - x) * 0.12, Y - (ty - y) * 0.12), Vector2(X, Y), Color("#FFC62B"), 4, true)
-				if w >= 1.0:
-					hit(p[0], p[1], {"d": 0.0, "pw": 1.15, "dx": dc * 120.0, "dy": dr * 120.0})
-					return false
-				return true, 0.14))
-	finish(1.05)
+				var q: float = minf(t / LIT, 1.0)
+				var s: float = u * (0.9 + 0.7 * q)
+				draw_texture_rect(glow, Rect2(to.x - s, to.y - s, s * 2, s * 2), false, Color(1, 1, 1, 0.95))
+				draw_circle(to, u * (0.1 + 0.06 * sin(t * 90.0)), Color(1, 1, 0.92))
+				return q < 1.0, LIT + 0.02)
+			for k in (5 if lite else 12):
+				var a := rnd(-PI * 0.92, -PI * 0.08)
+				var v := rnd(70, 210)
+				fx.append({"k": "spark", "x": to.x, "y": to.y, "vx": cos(a) * v, "vy": sin(a) * v, "col": Color("#FFF2B0" if k % 2 else "#FFB02A"), "a": 0.0, "l": rnd(0.2, 0.38), "g": 700.0, "w": 2.0}))
+		# and it blasts, in its own tile
+		at(t0 + FLY + LIT, func():
+			if last:
+				for e1 in held:
+					e1.firing = false
+				snd("atom", {"v": 1.0})
+				snd("blast", {"v": 0.6, "at": 0.02})
+				buzz.emit(41, 1.0)
+				flash = maxf(flash, 0.3)
+				ring(to.x, to.y, "#FFFFFF", u * 2.6, 11)
+				for r in range(p[0] - 2, p[0] + 3):
+					for c in range(p[1] - 2, p[1] + 3):
+						var e = at2(r, c)
+						if e != null and not e.get("dead", false) and not e.get("firing", false):
+							e.shakeT = 0.3
+			else:
+				snd("lakshmi", {"v": 1.0, "rate": 0.95 + i * 0.06})
+				snd("atom", {"v": 0.35, "rate": 1.35, "cut": 0.35})
+				buzz.emit(13, 0.6)
+			ring(to.x, to.y, "#FFB43A", u * (2.0 if last else 1.3), 8)
+			spk_star_fx(glow, to.x, to.y, u * (4.6 if last else 3.2), 0.28)
+			hit(p[0], p[1], {"d": 0.0, "pw": 1.6 if last else 1.35, "src": to}))
+	if L.is_empty():
+		at(TB, func(): pop(x, y, "#FFC62B", 1.6))
+	at(TE + 0.08, func(): if is_same(b[orr][oc], me): b[orr][oc] = null)
+	finish(TE + 0.5)
+
+func _spk_ord(p: Array, orr: int, oc: int) -> int:
+	if p[2] < 3:
+		return p[2]
+	return 5 if (p[0] == orr or p[1] == oc) else (3 if p[0] + p[1] < orr + oc - 3 else 4)
+
+# a glowing spark thrown in an arc: it rises off the board (bigger, with a soft shadow on the tiles), then comes down
+func _spk_throw(glow: Texture2D, from: Vector2, to: Vector2, fly: float, side: float) -> void:
+	var u = float(U)
+	var tr: Array = []
+	var d := (to - from)
+	var nrm: Vector2 = Vector2(-d.y, d.x).normalized() * side * u * 0.55
+	obj(func(t, dt):
+		var q: float = minf(t / fly, 1.0)
+		var h: float = 4.0 * q * (1.0 - q)
+		var gp: Vector2 = from.lerp(to, q) + nrm * h
+		var ap: Vector2 = gp - Vector2(0, h * u * 0.75)
+		draw_circle(gp + Vector2(0, 4), u * 0.16, Color(0.1, 0.05, 0.2, 0.3 * h))
+		tr.append(ap)
+		if tr.size() > 12:
+			tr.pop_front()
+		for i in range(1, tr.size()):
+			var f: float = float(i) / tr.size()
+			draw_line(tr[i - 1], tr[i], Color(1.0, 0.55, 0.1, 0.45 * f), 20.0 * f, true)
+			draw_line(tr[i - 1], tr[i], Color(1.0, 0.82, 0.3, 0.95 * f), 9.0 * f, true)
+		var s: float = u * (0.95 + 0.45 * h)
+		draw_texture_rect(glow, Rect2(ap.x - s, ap.y - s, s * 2, s * 2), false)
+		draw_circle(ap, u * (0.15 + 0.07 * h), Color(1, 1, 0.94))
+		if not lite:
+			fx.append({"k": "spark", "x": ap.x, "y": ap.y, "vx": rnd(-60, 60), "vy": rnd(-40, 60), "col": Color("#FFD24A"), "a": 0.0, "l": rnd(0.18, 0.32), "g": 300.0, "w": 1.8})
+		return q < 1.0, fly + 0.02)
 
 # combos.js cSpin: a chakra spins up and blasts a square around it
 func c_spin(r: int, c: int, rad: int, o: Dictionary = {}) -> float:

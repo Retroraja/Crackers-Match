@@ -278,6 +278,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--perf=1"): print("TEXMEM after_home %d MB" % (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576))
 	_build_overlays()
 	_fit()
+	coin_pay = CoinPay.new()
+	add_child(coin_pay)
+	coin_pay.start(self)
 	cloud = Cloud.new()
 	add_child(cloud)
 	cloud.start(self)
@@ -499,6 +502,7 @@ const LIFE_SEC := 1800
 const REFILL_COST := 900
 var lives_box: LivesBox
 var cloud: Cloud
+var coin_pay: CoinPay
 
 func lives_now() -> int:
 	var l := int(S.get("lives", LIFE_MAX))
@@ -2178,6 +2182,7 @@ func _ads_init() -> void:
 	if Engine.has_singleton("CMAds"):
 		ads = Engine.get_singleton("CMAds")
 		ads.connect("ad_done", _ad_done)
+		ads.connect("review_done", _rate_done)
 		ads.init()
 
 # 25 Nov ad screen fix: plain black behind the ad (the game never shows through), removed when the ad closes
@@ -3154,6 +3159,8 @@ func won(mv: int) -> void:
 	_daily_ev("win", 1)
 	game.stopped = true
 	end_off()
+	if _rate_want():
+		ads.reviewPrepare()
 	set_t(L_win.node("wLv"), "Level %d · %s" % [int(cur) + 1, String(levels[int(cur)].name)])
 	set_t(L_win.node("wCoins"), "0")
 	_win_extra(int(cur), stars, d, c)
@@ -3468,7 +3475,33 @@ func _win_next() -> void:
 	if (win_prev + 1) % 5 == 0 and not S.bdone.has(str(n)):
 		bonus_card(n)
 		return
+	if _rate_card():
+		return
 	next_level()
+
+# 17 Dec: Google's own rating card, once per player, on Next after a win from level 6 (never a question before it, never a
+# reward: Google's rules). If the card is not ready (no internet, not from Play) the game goes on and the next win tries again.
+var rate_wait := false
+func _rate_want() -> bool:
+	return ads != null and win_prev + 1 >= 6 and int(S.get("rated", 0)) == 0
+
+func _rate_card() -> bool:
+	if rate_wait:
+		return true
+	if not _rate_want() or not ads.review():
+		return false
+	rate_wait = true
+	S.rated = 1
+	save()
+	_after(8.0, _rate_done.bind(true))   # if Google never answers
+	return true
+
+func _rate_done(_ok: bool) -> void:
+	if not rate_wait:
+		return
+	rate_wait = false
+	if screens.win.visible:
+		next_level()
 
 # Next: straight to the next level's card. Only the very first win goes home once, for the Bakery lesson;
 # the Level 2 card then opens by itself when the Bakery is built.
@@ -4967,6 +5000,32 @@ func _dev(a: Dictionary) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(String(a.get("shot", "/tmp/ban.png")))
 		get_tree().quit()
+	elif t == "spkprev":
+		# dev: drop a Sparkler on the board (--lv --r --c)
+		open_modal(L_card.root, false)
+		open_modal(L_hard.root, false)
+		seed(int(a.get("seed", 7)))
+		start(lv)
+		await get_tree().create_timer(1.5).timeout
+		for i in 4:
+			if L_ban and L_ban.root.visible:
+				ban_done()
+			await get_tree().create_timer(0.5).timeout
+		hide_hand()
+		print("SPK board ", game.R, "x", game.C, " U ", game.U)
+		for rr in game.R:
+			var ss := ""
+			for cc in game.C:
+				var e0 = game.b[rr][cc]
+				ss += " ." if e0 == null else (" #" if e0.has("ob") else " %d" % e0.k)
+			print(ss)
+		seed(11)
+		print("SPK lite ", game.lite)
+		game.lite = int(a.get("lite", 0)) > 0
+		print("SPK fire frame ", Engine.get_process_frames(), " ok ", game.place("sparkler", int(a.get("r", 4)), int(a.get("c", 3))))
+		await get_tree().create_timer(float(a.get("hold", 3.0))).timeout
+		print("SPK dim ", game.dim)
+		get_tree().quit()
 	elif t == "mayil":
 		# 9 Dec dev: put a Mayil Matchbox (kind 20) in the middle of the board and tap it (video for the preview)
 		open_modal(L_card.root, false)
@@ -5036,6 +5095,34 @@ func _dev(a: Dictionary) -> void:
 		open_modal(L_hard.root, false)
 		start(lv)
 		gset(true)
+	elif t == "pages":
+		# dev 16 Dec: pictures of the full-screen pages  -- --t=pages --shots=/tmp/x
+		S.lv = 47
+		S.tut = true
+		S.hometut = true
+		S.area = 2
+		S.name = "Rajarajan"
+		S.coins = 12450
+		S.stat = {"make_rocket": 218, "star3": 31, "fire_chakra": 64, "break": 1240, "win": 47, "make_matchbox": 22, "make_atom": 37, "booster": 41, "coins_won": 5230, "spin": 12, "daily": 18}
+		S.tro = {"rocket": 2, "star": 2, "chakra": 1, "break": 2, "win": 1, "build": 1, "match": 1, "coins": 2}
+		S.inv = {"rocket": 4, "matchbox": 2, "chakra": 3, "atom": 1, "hammer": 5, "sparkler": 2, "flowerpot": 1, "skyshot": 1, "snake": 1}
+		S.daily = {"n": 3, "last": ""}
+		home()
+		await get_tree().create_timer(2.0).timeout
+		if L_sh and L_sh.root.visible:
+			close_sheet()
+		if home_ui.TUT != 0:
+			home_ui.end_tutorial()
+		for k in ["shop", "daily", "bag", "trophy", "set", "profile"]:
+			home_ui.menu.open(k)
+			await get_tree().create_timer(0.6).timeout
+			get_viewport().get_texture().get_image().save_png("%s-%s.png" % [a.shots, k])
+			var scs: Array = home_ui.menu.pages[k].find_children("*", "SoftScroll", true, false)
+			if scs.size() and scs[0].content_h > scs[0].size.y + 20:
+				scs[0].content().position.y = scs[0]._min_y()
+				await get_tree().create_timer(0.3).timeout
+				get_viewport().get_texture().get_image().save_png("%s-%s2.png" % [a.shots, k])
+		get_tree().quit()
 	elif t == "troclaim":
 		# dev 7 Dec: native trophy claim, screenshots
 		var stt: Dictionary = S.get("stat", {})
@@ -5523,7 +5610,23 @@ func _wb_rows() -> float:
 func daily_can() -> bool:
 	return S.get("daily", {}).get("last", "") != today()
 
+# 16 Dec: Shop, Daily, My Crackers and Settings are full-screen pages now (menu_ui.gd); only Welcome Back is a sheet.
+# _shop_rows() and _set_rows() fill this list instead of making sheet rows.
+var page_items: Array = []
+var page_collect := false
+func page_rows(n: String) -> Array:
+	page_items = []
+	page_collect = true
+	if n == "shop":
+		_shop_rows()
+	page_collect = false
+	return page_items
+
 func sheet(n: String) -> void:
+	if n != "welcome" and home_ui and home_ui.menu and home_ui.menu.is_visible_in_tree():
+		L_sh.root.visible = false
+		home_ui.menu.open(n)
+		return
 	sh_name = n
 	sfx.play("ui_tab", 0.45)   # 26 Nov: soft tap, the swoosh was too strong
 	var ttl: String = {"shop": "Shop", "daily": "Daily rewards & tasks", "bag": "My crackers", "set": "Settings", "welcome": "Welcome Back!"}[n]
@@ -5655,12 +5758,18 @@ const UNL_SEC := 1800
 const SHOP_PACK := {"rocket": 900, "matchbox": 1900, "chakra": 1200, "atom": 1500, "hammer": 1200}
 
 func _shop_head(t: String, y: float) -> float:
+	if page_collect:
+		page_items.append({"head": t})
+		return y
 	var h := _text_row(L_sh, 7, y)
 	set_t(h, t)
 	return y + 23
 
 # one shop row; act runs on tap (it decides itself); returns the new y
 func _shop_row(y: float, img: String, t1: String, t2: String, btn: String, on: bool, coin: bool, act: Callable) -> float:
+	if page_collect:
+		page_items.append({"img": img, "t1": t1, "t2": t2, "btn": btn, "on": on, "coin": coin, "act": act})
+		return y
 	var r := _srow(L_sh, 8, y, img, t1, t2)
 	var b := kid(r, "button")
 	_sbtn(b, btn, on, coin)
@@ -5703,14 +5812,15 @@ func _shop_chest_open() -> void:
 
 func _shop_rows() -> float:
 	var y := 0.0
-	var p := _text_row(L_sh, 5, y)
-	if kid(p, "b"):
-		kid(p, "b").visible = false
-	set_t(p, "You have %d coins." % S.coins)
-	if lbl(p):
-		lbl(p).position.x = 0
-		lbl(p).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	y += 30
+	if not page_collect:
+		var p := _text_row(L_sh, 5, y)
+		if kid(p, "b"):
+			kid(p, "b").visible = false
+		set_t(p, "You have %d coins." % S.coins)
+		if lbl(p):
+			lbl(p).position.x = 0
+			lbl(p).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		y += 30
 	y = _shop_head("Free with ads", y)
 	# daily free chest: once a day, a random reward
 	var ch_ok := _day_flag("shopchest") == 0
@@ -5937,7 +6047,7 @@ func _bag_rows() -> float:
 
 # 1 Dec: full Settings for players: Music / Sound / Vibration, speed, Rate us, Share, Privacy policy,
 # Delete my data (this phone + Google Play save), version number
-const VERSION := "0.9.1"
+const VERSION := "1.1.0"   # always the same as version/name in export_presets.cfg
 const PRIVACY_URL := "https://retroraja.in/crackers-match-game/#privacy"
 const STORE_ID := "com.retroraja.crackersmatch.godot"
 var _vib_last := 0
@@ -6029,3 +6139,81 @@ func _set_rows() -> float:
 	p.position = Vector2(0, y)
 	set_t(p, "Crackers Match  v%s  by RetroRaja Games" % VERSION)
 	return y + 22.0
+
+
+# ---------------------------------------------------------------- 16 Dec: what the full-screen pages do (same rules as the old sheets)
+func daily_give(mult: int) -> void:
+	if not daily_can():
+		return
+	var dd: Dictionary = S.get("daily", {"n": 0})
+	var rr = DAYS[int(dd.get("n", 0)) % 7]
+	if rr is Dictionary:
+		add_inv(rr.k, int(rr.n) * mult)
+	else:
+		S.coins += int(rr) * mult
+	S.daily = {"n": int(dd.get("n", 0)) + 1, "last": today()}
+	save()
+	sfx.play("win", 0.6)
+	if mult > 1:
+		toast28("Double reward!")
+	home_ui.refresh_top()
+	sheet("daily")
+
+func daily_give_ad() -> void:
+	if daily_can():
+		show_ad(func(ok: bool):
+			if ok:
+				daily_give(2))
+
+func dtask_claim(i: int) -> void:
+	var dd := dtask()
+	if i == 3:
+		if dd.got.size() < 3 or int(dd.get("all", 0)):
+			return
+		dd.all = 1
+		S.coins = int(S.coins) + DALL
+	else:
+		var id: String = dd.ids[i]
+		if dd.got.has(id) or int(dd.p.get(id, 0)) < int(_dt_def(id).n):
+			return
+		dd.got[id] = 1
+		S.coins = int(S.coins) + DREW[i]
+	save()
+	sfx.play("fanfare", 0.5)
+	home_ui.refresh_top()
+	sheet("daily")
+
+var del_sure := false
+func set_do(k: String, v := 0) -> void:
+	match k:
+		"mus": sfx.set_mus(not sfx.mus_on)
+		"fx": sfx.set_fx(not sfx.fx_on)
+		"vib":
+			S.vib = not bool(S.get("vib", true))
+			save()
+			vib(30)
+		"speed":
+			S.speed = v
+			save()
+			if game:
+				game.gspeed = [1.2, 1.65, 2.2][v - 1]
+			sfx.play("tick", 0.5)
+		"rate": OS.shell_open("market://details?id=" + STORE_ID)
+		"share":
+			var link := "https://play.google.com/store/apps/details?id=" + STORE_ID
+			DisplayServer.clipboard_set(link)
+			toast28("Link copied!")
+			OS.shell_open("https://api.whatsapp.com/send?text=" + ("Play Crackers Match with me! " + link).uri_encode())
+		"priv": OS.shell_open(PRIVACY_URL)
+		"del":
+			if del_sure:
+				var keep_cloud := int(S.get("cloud", 0))
+				S = {"agreed": 1, "cloud": keep_cloud}
+				save()
+				if cloud:
+					cloud.push()
+				home_ui.menu.open("home")
+				_after(0.8, func(): get_tree().reload_current_scene())
+				return
+			del_sure = true
+	sheet("set")

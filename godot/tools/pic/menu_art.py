@@ -100,14 +100,20 @@ save(WB.hub(WS),'art/menu/wheel_hub.png'); save(WB.pointer(WS),'art/menu/wheel_p
 # soft gold glow behind the wheel
 gl=Image.new('RGBA',(400*K//2,400*K//2),(0,0,0,0)); g=gl.width; ImageDraw.Draw(gl).ellipse([g*0.04,g*0.04,g*0.96,g*0.96],fill=(255,220,120,120)); save(gl.filter(ImageFilter.GaussianBlur(g*0.05)),'art/menu/wheel_glow.png')
 # area picture cards for the Areas page (358 x 150 pt): picture, dark fade at the bottom, gold frame, area name
+# 17 Dec: Area 5 = our finished MERSAL shop (the street picture with every build part on it)
+import json
+A5='/tmp/a5_full.png'; _f=Image.open('street/pics/a5_p0.webp').convert('RGBA')
+for _s in json.load(open('street/pics/a5.json'))['pics'][0]['st']:
+    for _p in _s['parts']:
+        _f.alpha_composite(Image.open(_p['img'].replace('res://','')).convert('RGBA').resize((int(_p['r'][2]),int(_p['r'][3]))),(int(_p['r'][0]),int(_p['r'][1])))
+_f.convert('RGB').save(A5)
 AR=[('art/web/title_aft.webp',0.52,'Area 1','Sivakasi Street'),('street/pics/a2_p0.webp',0.60,'Area 2','GHILLI Crackers'),
     ('street/pics/a3_p0.webp',0.42,'Area 3','Busy Days at GHILLI'),('street/pics/a4_p0.webp',0.45,'Area 4','GHILLI Delivery Hub'),
-    ('art/story4/s1.jpg',0.30,'Area 5','Madurai')]
+    (A5,0.555,'Area 5','MERSAL Crackers')]
 CW,CH=358,150; Q=2
 for i,(p_,fy,a_,n_) in enumerate(AR):
     src=Image.open(p_).convert('RGB'); w=src.width; h=int(w*CH/CW); y0=int(src.height*fy-h/2)
     pic_=src.crop((0,y0,w,y0+h)).resize((CW*Q,CH*Q),Image.LANCZOS).convert('RGBA')
-    if i==4: pic_=Image.blend(pic_,Image.new('RGBA',pic_.size,(10,20,50,255)),0.45)
     a=np.zeros((CH*Q,CW*Q,4),np.uint8); a[...,3]=(np.clip((np.arange(CH*Q)/(CH*Q)-0.45)/0.55,0,1)**1.3*200)[:,None]; pic_.alpha_composite(Image.fromarray(a))
     out=Image.new('RGBA',(CW*Q,CH*Q),(0,0,0,0)); out.paste(pic_,(0,0),rrm(CW*Q,CH*Q,16*Q))
     d=ImageDraw.Draw(out); d.rounded_rectangle([0,0,CW*Q-1,CH*Q-1],16*Q,outline=(255,190,60),width=4*Q)

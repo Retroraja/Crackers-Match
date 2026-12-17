@@ -3,7 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <application>
+    <!-- 17 Dec: target 36 on Android 16 would stop sending the Back button to the game (Godot listens to onBackPressed) -->
+    <application android:enableOnBackInvokedCallback="false">
         <!-- Google's test app id, same as the web build. Swap for the real AdMob app id before release. -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-2669470259590353~3635390922" />
         <meta-data android:name="org.godotengine.plugin.v2.CMAds" android:value="com.retroraja.cmads.CMAds" />

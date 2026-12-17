@@ -16,6 +16,8 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.play.core.review.ReviewInfo;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import org.godotengine.godot.Godot;
 import org.godotengine.godot.plugin.GodotPlugin;
 import org.godotengine.godot.plugin.SignalInfo;
@@ -40,6 +42,10 @@ public class CMAds extends GodotPlugin {
     @NonNull @Override public Set<SignalInfo> getPluginSignals() {
         Set<SignalInfo> s = new HashSet<>();
         s.add(new SignalInfo("ad_done", Boolean.class));
+        s.add(new SignalInfo("pay_products", String.class));   // JSON list of {id, price}
+        s.add(new SignalInfo("pay_bought", String.class));     // JSON {id, token, n, ack}
+        s.add(new SignalInfo("pay_fail", Integer.class));      // billing code; 1 = closed by the player, -100 = paid later
+        s.add(new SignalInfo("review_done", Boolean.class));
         return s;
     }
 
@@ -95,6 +101,49 @@ public class CMAds extends GodotPlugin {
                     | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
             }
         } catch (Exception e) { /* never block the ad */ }
+    }
+
+    // ---------------------------------------------------------------- 17 Dec: coin packs (Google Play Billing, CMPay.java)
+    private final CMPay pay = new CMPay((sig, v) -> emitSignal(sig, v));
+
+    @UsedByGodot public void payInit(String idsCsv) {
+        final Activity a = getActivity();
+        if (a != null) a.runOnUiThread(() -> { try { pay.init(a, idsCsv); } catch (Exception e) { /* no packs shown */ } });
+    }
+    @UsedByGodot public void payRefresh() {
+        final Activity a = getActivity();
+        if (a != null) a.runOnUiThread(() -> { try { pay.refresh(); } catch (Exception e) { } });
+    }
+    @UsedByGodot public boolean payBuy(String id) {
+        final Activity a = getActivity();
+        try { return a != null && pay.buy(a, id); } catch (Exception e) { return false; }
+    }
+    @UsedByGodot public void payDone(String token, boolean useUp) {
+        try { pay.done(token, useUp); } catch (Exception e) { /* closed at the next start */ }
+    }
+
+    // ---------------------------------------------------------------- 17 Dec: Google's own rating card (In-App Review)
+    private ReviewInfo reviewInfo;
+    /** Get the card ready in advance (on the win screen), so nothing waits when the player taps Next. */
+    @UsedByGodot public void reviewPrepare() {
+        final Activity a = getActivity();
+        if (a == null || reviewInfo != null) return;
+        try {
+            ReviewManagerFactory.create(a).requestReviewFlow().addOnCompleteListener(t -> { if (t.isSuccessful()) reviewInfo = t.getResult(); });
+        } catch (Exception e) { /* no card */ }
+    }
+    /** Show it. False = not ready. review_done comes when it is closed (Google never tells if it was really shown). */
+    @UsedByGodot public boolean review() {
+        final Activity a = getActivity();
+        final ReviewInfo ri = reviewInfo;
+        if (a == null || ri == null) return false;
+        reviewInfo = null;
+        a.runOnUiThread(() -> {
+            try {
+                ReviewManagerFactory.create(a).launchReviewFlow(a, ri).addOnCompleteListener(t -> emitSignal("review_done", t.isSuccessful()));
+            } catch (Exception e) { emitSignal("review_done", false); }
+        });
+        return true;
     }
 
     @UsedByGodot public void askNotify() {

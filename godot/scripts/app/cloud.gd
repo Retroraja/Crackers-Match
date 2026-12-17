@@ -95,8 +95,18 @@ func _on_loaded(snap) -> void:
 		push()
 
 func _use(j: Dictionary) -> void:
+	# 17 Dec: coins bought with money on this phone before signing in are never lost
+	var mine := int(app.S.get("paid_here", 0))
+	var paid: Array = app.S.get("paid", [])
 	for k in j:
 		app.S[k] = j[k]
+	app.S.coins = int(app.S.get("coins", 0)) + mine
+	app.S.paid_here = 0
+	var all: Array = j.get("paid", []).duplicate()
+	for t in paid:
+		if not all.has(t):
+			all.append(t)
+	app.S.paid = all
 	app.S.cloud = 1
 	app.save()
 	app.load_save()
@@ -108,5 +118,6 @@ func push() -> void:
 	if not ok or not signed or _push_wait:
 		return
 	_push_wait = true
+	app.S.paid_here = 0
 	var data := JSON.stringify(app.S).to_utf8_buffer()
 	snap_c.save_game(FILE, "Level %d" % (int(app.S.get("lv", 0)) + 1), data, 0, int(app.S.get("lv", 0)))

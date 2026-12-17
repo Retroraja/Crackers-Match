@@ -55,6 +55,7 @@ func lbl(parent: Control, t: String, pos: Vector2, sz: Vector2, fs: int, col: Co
 	l.position = pos
 	l.size = sz
 	l.horizontal_alignment = al
+	l.set_meta("box", sz)
 	parent.add_child(l)
 	return l
 
@@ -137,16 +138,18 @@ func tab(k: String) -> void:
 	app.sfx.play("ui_tab", 0.8)
 	app.vib(15)
 	if k == "crackers":
-		app.sheet("bag")
+		open("bag")
 		return
 	open(k)
 
 func open(k: String) -> void:
 	if k == "profile":
 		app.sfx.play("ui_tab", 0.45)
-	_select(k if k in TABS else "home")
+	_select("crackers" if k == "bag" else (k if k in TABS else "home"))
 	for p in pages.values():
 		p.visible = false
+	if k != "set":
+		app.del_sure = false
 	if k == "home":
 		return
 	if not pages.has(k):
@@ -156,6 +159,10 @@ func open(k: String) -> void:
 	call("_fill_" + k, pg)
 
 func at_home() -> bool:
+	# 17 Dec: Shop, Daily, Settings and Profile keep the Home tab lit, but Back must close them
+	for p in pages.values():
+		if p.visible:
+			return false
 	return cur == "home"
 
 func _make_page(k: String) -> Control:
@@ -163,7 +170,7 @@ func _make_page(k: String) -> Control:
 	pg.size = Vector2(390, 844)
 	pg.mouse_filter = Control.MOUSE_FILTER_STOP
 	page_root.add_child(pg)
-	var bg := TopBar.pic("art/menu/page_bg.webp", Vector2(0, -300), Vector2(390, 1444), pg)
+	var bg := TopBar.pic("art/menu/page_bg.webp", Vector2(-25, -54), Vector2(440, 953), pg)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	TopBar.pic("art/menu/rib_%s.png" % k, Vector2(195 - 118, 18), Vector2(236, 48), pg)
 	# back to Home (26 Nov)
@@ -184,6 +191,7 @@ func _make_page(k: String) -> Control:
 
 func _scroll(pg: Control, top: float) -> VBoxContainer:
 	var sc := SoftScroll.new()
+	top += 18.0
 	sc.position = Vector2(0, top)
 	sc.size = Vector2(390, BAR_Y - 16 - top)
 	pg.get_node("body").add_child(sc)
@@ -204,7 +212,7 @@ func _clear(pg: Control) -> Control:
 	return body
 
 # ---------------------------------------------------------------- Areas
-const AREA_N := ["Sivakasi Street", "GHILLI Crackers", "Busy Days at GHILLI", "GHILLI Delivery Hub", "Madurai"]
+const AREA_N := ["Sivakasi Street", "GHILLI Crackers", "Busy Days at GHILLI", "GHILLI Delivery Hub", "MERSAL Crackers"]
 func _fill_areas(pg: Control) -> void:
 	_clear(pg)
 	var vb := _scroll(pg, 78)
@@ -216,10 +224,7 @@ func _fill_areas(pg: Control) -> void:
 		vb.add_child(row)
 		TopBar.pic("art/menu/area_%d.webp" % (i + 1), Vector2(16, 0), Vector2(358, 150), row).stretch_mode = TextureRect.STRETCH_SCALE
 		var n := i + 1
-		if n == 5:
-			var cs := lbl(row, "Coming soon", Vector2(16, 40), Vector2(358, 40), 26, Color.WHITE, 8, Color(0.1, 0.1, 0.3))
-			cs.label_settings.font_color = Color(1, 0.86, 0.45)
-		elif n < area:
+		if n < area:
 			var b := button(row, "gold", "View", Rect2(262, 98, 96, 38), 18)
 			b.mouse_filter = Control.MOUSE_FILTER_PASS
 			app.tap(b, func(): _view_area(n))
@@ -237,7 +242,7 @@ func _fill_areas(pg: Control) -> void:
 
 # a finished area: its picture, full screen; tap to close
 func _view_area(n: int) -> void:
-	var src: String = ["art/web/title_aft.webp", "art/story2/s1.jpg", "art/story3/s2.jpg", "art/story4/s1.jpg"][n - 1]
+	var src: String = ["art/web/title_aft.webp", "art/story2/s1.jpg", "art/story3/s2.jpg", "art/story4/s1.jpg", "art/story5/s1.jpg"][n - 1]
 	var v := Control.new()
 	v.size = Vector2(390, 844)
 	add_child(v)
@@ -574,38 +579,7 @@ func _give(i: int) -> void:
 
 # ---------------------------------------------------------------- Profile
 func _fill_profile(pg: Control) -> void:
-	var body := _clear(pg)
-	np("art/menu/card.png", Vector2(16, 80), Vector2(358, 190), 20, body)
-	ProfileEdit.face(body, app.S, Vector2(195 - 45, 94), 90)
-	lbl(body, str(app.S.get("name", "Guest")), Vector2(16, 190), Vector2(358, 30), 24, Color8(16, 39, 80))
-	# 1 Dec: Edit Profile (name, hero, frame)
-	var ed := button(body, "gold", "Edit", Rect2(270, 112, 86, 42), 18)
-	app.tap(ed, func():
-		app.sfx.play("ui_tab", 0.6)
-		app.edit_profile())
-	if app.cloud and app.cloud.signed:
-		lbl(body, "Saved to Google Play", Vector2(16, 228), Vector2(358, 30), 18, Color8(40, 140, 60))
-	else:
-		var b := button(body, "green", "Sign in with Google Play", Rect2(48, 224, 294, 40), 17)
-		app.tap(b, func(): app.cloud.sign_in())
-	np("art/menu/card.png", Vector2(16, 284), Vector2(358, 300), 20, body)
-	lbl(body, "My records", Vector2(16, 296), Vector2(358, 28), 20, Color8(16, 39, 80))
-	var tro := 0
-	for T in TRO:
-		tro += tro_got(T.id)
-	var recs := [
-		["art/web/fe-trophy.png", "Levels won", str(int(app.S.lv))],
-		["art/web/fe-star.png", "3-star wins", str(stat("star3"))],
-		["art/crk/b6.webp", "Rockets made", str(stat("make_rocket"))],
-		["art/crate.webp", "Obstacles broken", str(stat("break"))],
-		["art/ui-diya.webp", "Areas finished", str(stat("areas"))],
-		["art/menu/tro_gold.png", "Trophy steps", "%d / %d" % [tro, TRO.size() * 3]],
-	]
-	for j in recs.size():
-		var y := 332 + j * 40
-		TopBar.pic(recs[j][0], Vector2(36, y), Vector2(30, 30), body)
-		lbl(body, recs[j][1], Vector2(78, y), Vector2(200, 30), 17, Color8(90, 60, 40), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
-		lbl(body, recs[j][2], Vector2(250, y), Vector2(104, 30), 19, Color8(16, 39, 80), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_fill_profile2(_clear(pg))
 
 func refresh_profile() -> void:
 	if pages.has("profile") and pages.profile.visible:
@@ -624,3 +598,423 @@ func _process(dt: float) -> void:
 		sec = 1.0
 		if cur == "wheel" and not spinning:
 			_wheel_ui()
+
+
+# ================================================================ 16 Dec: full-screen Shop, Daily, My Crackers, Settings, Profile
+const INK := Color8(16, 39, 80)
+const SOFT := Color8(130, 100, 70)
+
+func _pt(src: String) -> String:
+	return "art/crk/%s.webp" % src.substr(4) if src.begins_with("crk:") else src
+
+func _page(pg: Control) -> VBoxContainer:
+	# the same place in the list after a tap that refreshes the page
+	var old := 0.0
+	for c in pg.get_node("body").get_children():
+		if c is SoftScroll and not c.is_queued_for_deletion() and c.content():
+			old = c.content().position.y
+	_clear(pg)
+	var vb := _scroll(pg, 76)
+	_keep_scroll.call_deferred(vb.get_instance_id(), old)
+	return vb
+
+func _keep_scroll(id: int, y: float) -> void:
+	var vb = instance_from_id(id)
+	if vb and not vb.is_queued_for_deletion():
+		vb.position.y = y
+		(vb.get_parent() as SoftScroll)._clamp()
+
+func _line(vb: Control, h: float) -> Control:
+	var r := Control.new()
+	r.custom_minimum_size = Vector2(390, h)
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	vb.add_child(r)
+	return r
+
+func _head(vb: Control, t: String) -> void:
+	lbl(_line(vb, 26), t, Vector2(20, 0), Vector2(350, 26), 19, Color(1, 0.96, 0.84), 6, Color8(14, 36, 84), HORIZONTAL_ALIGNMENT_LEFT)
+
+func _fit(l: Label, lo := 10) -> Label:
+	var f: Font = l.label_settings.font
+	var bx: Vector2 = l.get_meta("box")
+	while l.label_settings.font_size > lo and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.label_settings.font_size).x > bx.x:
+		l.label_settings.font_size -= 1
+	l.clip_text = true
+	l.size = bx
+	return l
+
+func _wraps(l: Label) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.label_settings.line_spacing = 0
+	l.clip_text = true
+	l.size = l.get_meta("box")
+	return l
+
+func _coins(pg: Control) -> void:
+	var o := pg.get_node_or_null("coins")
+	if o:
+		o.free()
+	var c := Control.new()
+	c.name = "coins"
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pg.add_child(c)
+	var p := TopBar.pic("art/topbar/pill.png", Vector2(322, 27), Vector2(62, 30), c)
+	p.stretch_mode = TextureRect.STRETCH_SCALE
+	TopBar.pic("art/ui-coin.webp", Vector2(311, 28), Vector2(28, 28), c)
+	_fit(lbl(c, TopBar.short(int(app.S.coins)), Vector2(340, 27), Vector2(39, 30), 15, Color8(28, 40, 92)), 8)
+
+func _act(b: Control, on: bool, f: Callable) -> void:
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	app.tap(b, func():
+		if not on:
+			app.sfx.play("nope")
+			return
+		f.call())
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+
+func _price(parent: Control, num: String, on: bool, r: Rect2) -> Control:
+	var b := button(parent, "green" if on else "grey", num, r, 18)
+	var l: Label = b.get_node("t")
+	l.position.x = 12
+	TopBar.pic("art/ui-coin.webp", Vector2(r.size.x / 2 - 34, r.size.y / 2 - 12), Vector2(23, 23), b)
+	return b
+
+# ---------------- Shop: grid, two cards in a row
+func _fill_shop(pg: Control) -> void:
+	_coins(pg)
+	var vb := _page(pg)
+	var row: Control = null
+	var n := 0
+	# real-money coin packs (Google Play Billing; the price text comes from Google in the real build)
+	var pay: CoinPay = app.coin_pay
+	if pay.can("starter_pack"):
+		_starter(vb, pay)
+	var packs := []
+	for p in [["1,000", "coins_1000", "", 0], ["2,800", "coins_2800", "Popular", 1], ["6,500", "coins_6500", "", 2], ["15,000", "coins_15000", "Best value", 3]]:
+		if pay.can(p[1]):
+			packs.append(p)
+	if packs.size():
+		_head(vb, "Coins")
+	for j in packs.size():
+		var i: int = packs[j][3]
+		if j % 2 == 0:
+			row = _line(vb, 160)
+		var k := Control.new()
+		k.position = Vector2(16 + (j % 2) * 184, 0)
+		k.size = Vector2(174, 160)
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(k)
+		np("art/menu/card.png", Vector2.ZERO, Vector2(174, 160), 20, k)
+		if i == 0:
+			TopBar.pic("art/ui-coin.webp", Vector2(45, 22), Vector2(56, 56), k)
+			TopBar.pic("art/ui-coin.webp", Vector2(73, 22), Vector2(56, 56), k)
+		elif i == 1:
+			TopBar.pic("art/web/ic-coinpile.png", Vector2(49, 14), Vector2(76, 76), k)
+		elif i == 2:
+			TopBar.pic("art/web/ic-coinpile.png", Vector2(22, 18), Vector2(68, 68), k)
+			TopBar.pic("art/web/ic-coinpile.png", Vector2(84, 18), Vector2(68, 68), k)
+			TopBar.pic("art/web/ic-coinpile.png", Vector2(50, 18), Vector2(74, 74), k)
+		else:
+			TopBar.pic("art/web/shop_chest.png", Vector2(50, 12), Vector2(72, 72), k)
+		lbl(k, packs[j][0], Vector2(0, 88), Vector2(174, 26), 21, INK)
+		if packs[j][2] != "":
+			_frame(k, Rect2(96, -6, 84, 22), Color8(224, 60, 50), 11)
+			lbl(k, packs[j][2], Vector2(96, -6), Vector2(84, 22), 12, Color.WHITE)
+		var id: String = packs[j][1]
+		_act(_fitb(button(k, "green", pay.price[id], Rect2(22, 116, 130, 36), 18)), true, func(): pay.buy(id))
+	n = 0
+	for it in app.page_rows("shop"):
+		if it.has("head"):
+			_head(vb, it.head)
+			n = 0
+			continue
+		if n % 2 == 0:
+			row = _line(vb, 184)
+		var x := 16.0 + (n % 2) * 184.0
+		n += 1
+		var c := Control.new()
+		c.position = Vector2(x, 0)
+		c.size = Vector2(174, 184)
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(c)
+		np("art/menu/card.png", Vector2.ZERO, Vector2(174, 184), 20, c)
+		TopBar.pic(_pt(it.img), Vector2(53, 10), Vector2(68, 68), c)
+		_fit(lbl(c, it.t1, Vector2(10, 79), Vector2(154, 22), 17, INK), 12)
+		_wraps(lbl(c, it.t2, Vector2(12, 101), Vector2(150, 34), 12, SOFT))
+		var r := Rect2(22, 138, 130, 36)
+		var b: Control = _price(c, it.btn, it.on, r) if it.coin else button(c, "gold" if it.on else "grey", it.btn, r, 17)
+		_act(b, it.on, it.act)
+	_line(vb, 14)
+
+func _starter(vb: Control, pay: CoinPay) -> void:
+	var st := _line(vb, 128)
+	_frame(st, Rect2(13, -3, 364, 132), Color8(255, 196, 50), 20)
+	np("art/menu/card.png", Vector2(16, 0), Vector2(358, 126), 20, st)
+	TopBar.pic("art/web/shop_chest.png", Vector2(26, 14), Vector2(98, 98), st)
+	lbl(st, "Starter pack", Vector2(134, 10), Vector2(150, 28), 22, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	_frame(st, Rect2(284, 12, 78, 22), Color8(224, 60, 50), 11)
+	lbl(st, "One time", Vector2(284, 12), Vector2(78, 22), 12, Color.WHITE)
+	TopBar.pic("art/ui-coin.webp", Vector2(134, 42), Vector2(26, 26), st)
+	lbl(st, "1,000", Vector2(162, 42), Vector2(52, 26), 17, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	var bi := [6, 14, 8, 10]
+	for i in 4:
+		TopBar.pic("art/crk/b%d.webp" % bi[i], Vector2(214 + i * 37, 38), Vector2(33, 33), st)
+	lbl(st, "+2 of each", Vector2(134, 78), Vector2(100, 32), 14, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	_act(_fitb(button(st, "green", pay.price.starter_pack, Rect2(234, 76, 126, 38), 19)), true, func(): pay.buy("starter_pack"))
+
+# a price button: long prices from other countries shrink to fit
+func _fitb(b: Control) -> Control:
+	var l: Label = b.get_node("t")
+	l.set_meta("box", Vector2(b.size.x - 14, b.size.y))
+	var f: Font = l.label_settings.font
+	while l.label_settings.font_size > 10 and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.label_settings.font_size).x > b.size.x - 18:
+		l.label_settings.font_size -= 1
+	return b
+
+# ---------------- Daily: the 7 days as a grid, then the tasks as a grid
+func _fill_daily(pg: Control) -> void:
+	_coins(pg)
+	var vb := _page(pg)
+	var S: Dictionary = app.S
+	var d: Dictionary = S.get("daily", {"n": 0})
+	var can: bool = app.daily_can()
+	var n: int = (int(d.get("n", 0)) % 7) if can else posmod(int(d.get("n", 0)) - 1, 7)
+	_head(vb, "7-day gifts")
+	var g := _line(vb, 236)
+	for i in 7:
+		var rw = app.DAYS[i]
+		var obj: bool = rw is Dictionary
+		var got: bool = i < n or (not can and i == n)
+		var now: bool = can and i == n
+		var sz := Vector2(174 if i == 6 else 82, 112)
+		var c := Control.new()
+		c.position = Vector2(16 + (i % 4) * 92, (i / 4) * 122)
+		c.size = sz
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.add_child(c)
+		if now:
+			_frame(c, Rect2(Vector2(-4, -4), sz + Vector2(8, 8)), Color8(255, 196, 50), 20)
+		np("art/menu/card.png", Vector2.ZERO, sz, 20, c)
+		lbl(c, "Today" if now else "Day %d" % (i + 1), Vector2(0, 7), Vector2(sz.x, 20), 15, Color8(214, 84, 20) if now else SOFT)
+		TopBar.pic(_pt("crk:b%d" % app.IDX[rw.k]) if obj else "art/ui-coin.webp", Vector2(sz.x / 2 - 25, 28), Vector2(50, 50), c)
+		lbl(c, app.LBL[rw.k] if obj else str(rw), Vector2(0, 81), Vector2(sz.x, 22), 17, INK)
+		if got:
+			c.modulate = Color(0.8, 0.84, 0.95, 0.75)
+			var tk := AppFx.Tick.new(Vector2(28, 28), Color("#22C55E"), 5)
+			tk.position = Vector2(sz.x - 32, 24)
+			c.add_child(tk)
+	var br := _line(vb, 48)
+	if can:
+		_act(button(br, "green", "Claim", Rect2(16, 0, 174, 46), 20), true, func(): app.daily_give(1))
+		_act(button(br, "gold", "2x  Watch ad", Rect2(200, 0, 174, 46), 18), true, func(): app.daily_give_ad())
+	else:
+		button(br, "grey", "Come back tomorrow", Rect2(16, 0, 358, 46), 18)
+	_head(vb, "Today's tasks")
+	var t: Dictionary = app.dtask()
+	var row: Control = null
+	for i in 4:
+		if i % 2 == 0:
+			row = _line(vb, 146)
+		var all := i == 3
+		var id: String = "" if all else t.ids[i]
+		var goal: int = 3 if all else int(app._dt_def(id).n)
+		var p: int = mini(goal, t.got.size() if all else int(t.p.get(id, 0)))
+		var got: bool = int(t.get("all", 0)) > 0 if all else t.got.has(id)
+		var rew: int = app.DALL if all else app.DREW[i]
+		var c := Control.new()
+		c.position = Vector2(16 + (i % 2) * 184, 0)
+		c.size = Vector2(174, 146)
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(c)
+		np("art/menu/card.png", Vector2.ZERO, Vector2(174, 146), 20, c)
+		var tl := _wraps(lbl(c, "Finish all three tasks" if all else String(app._dt_def(id).t), Vector2(12, 11), Vector2(150, 40), 15, INK))
+		tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		TopBar.pic("art/web/shop_chest.png" if all else "art/ui-coin.webp", Vector2(46, 53), Vector2(26, 26), c)
+		lbl(c, "+%d" % rew, Vector2(76, 53), Vector2(70, 26), 18, Color8(176, 112, 20), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		if got:
+			lbl(c, "Done", Vector2(12, 96), Vector2(150, 34), 19, Color8(50, 150, 60))
+		elif p >= goal:
+			_act(button(c, "green", "Claim", Rect2(22, 96, 130, 38), 18), true, func(): app.dtask_claim(i))
+		else:
+			_bar(c, Rect2(16, 106, 142, 18), p, goal)
+	_line(vb, 14)
+
+func _bar(c: Control, r: Rect2, v: int, goal: int, txt := "") -> void:
+	np("art/menu/bar_back.png", r.position, r.size, 7, c)
+	if v > 0:
+		np("art/menu/bar_fill.png", r.position, Vector2(maxf(r.size.y, r.size.x * v / maxf(1, goal)), r.size.y), 7, c)
+	lbl(c, txt if txt != "" else "%d / %d" % [v, goal], r.position, r.size, 12, Color.WHITE, 4, Color(0.08, 0.2, 0.12))
+
+func _frame(c: Control, r: Rect2, col: Color, rad: int) -> Panel:
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(rad)
+	p.add_theme_stylebox_override("panel", sb)
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(p)
+	return p
+
+# ---------------- My Crackers: grid; locked ones grey with their level
+func _fill_bag(pg: Control) -> void:
+	var vb := _page(pg)
+	var reached := int(app.S.lv) + 1
+	var m := _line(vb, 112)
+	_frame(m, Rect2(13, -3, 364, 116), Color8(255, 196, 50), 20)
+	np("art/menu/card.png", Vector2(16, 0), Vector2(358, 110), 20, m)
+	var lockm := reached < 101
+	var mi := TopBar.pic("art/toy/mayil.png", Vector2(30, 13), Vector2(84, 84), m)
+	lbl(m, "LEGENDARY", Vector2(126, 14), Vector2(230, 18), 13, Color8(200, 120, 10), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl(m, "Mayil Matchbox", Vector2(126, 32), Vector2(230, 28), 22, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl(m, "Unlocks at Level 101" if lockm else "You have %d" % app.inv("mayil"), Vector2(126, 62), Vector2(230, 22), 15, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	if lockm:
+		mi.modulate = Color(0.62, 0.62, 0.7, 0.9)
+		TopBar.pic("art/menu/lock.png", Vector2(88, 66), Vector2(32, 32), m)
+	var ks: Array = app.SB + app.SL
+	ks.sort_custom(func(x, z): return int(app.BAG_UNL.get(x, 1)) < int(app.BAG_UNL.get(z, 1)))
+	var row: Control = null
+	for i in ks.size():
+		if i % 2 == 0:
+			row = _line(vb, 154)
+		var k: String = ks[i]
+		var need := int(app.BAG_UNL.get(k, 1))
+		var locked := reached < need
+		var c := Control.new()
+		c.position = Vector2(16 + (i % 2) * 184, 0)
+		c.size = Vector2(174, 154)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(c)
+		np("art/menu/card.png", Vector2.ZERO, Vector2(174, 154), 20, c)
+		var ic := TopBar.pic(_pt("crk:b%d" % app.IDX[k]), Vector2(49, 9), Vector2(76, 76), c)
+		_fit(lbl(c, app.LBL[k], Vector2(10, 87), Vector2(154, 22), 17, INK), 12)
+		if locked:
+			ic.modulate = Color(0.55, 0.55, 0.62, 0.75)
+			TopBar.pic("art/menu/lock.png", Vector2(108, 54), Vector2(32, 32), c)
+			lbl(c, "Level %d" % need, Vector2(10, 111), Vector2(154, 24), 16, Color8(120, 124, 140))
+		else:
+			_wraps(lbl(c, app.SBD.get(k, app.DESC2.get(k, "")), Vector2(12, 109), Vector2(150, 34), 11, SOFT))
+			_frame(c, Rect2(122, 10, 42, 26), Color8(46, 160, 70) if app.inv(k) > 0 else Color8(150, 155, 170), 13)
+			lbl(c, "x%d" % app.inv(k), Vector2(122, 10), Vector2(42, 26), 16, Color.WHITE)
+	_line(vb, 14)
+
+# ---------------- Settings
+func _switch(c: Control, at: Vector2, on: bool) -> Control:
+	var h := Control.new()
+	h.position = at
+	h.size = Vector2(64, 34)
+	c.add_child(h)
+	_frame(h, Rect2(0, 0, 64, 34), Color8(52, 176, 74) if on else Color8(160, 164, 178), 17)
+	_frame(h, Rect2(33 if on else 3, 3, 28, 28), Color.WHITE, 14)
+	return h
+
+func _set_card(vb: Control, rows: Array) -> void:
+	var c := _line(vb, rows.size() * 62 + 8)
+	np("art/menu/card.png", Vector2(16, 0), Vector2(358, rows.size() * 62 + 8), 20, c)
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var y := 4.0 + i * 62
+		if i > 0:
+			_frame(c, Rect2(34, y - 0.5, 322, 1.5), Color8(222, 206, 166), 0)
+		lbl(c, r.t, Vector2(34, y + 8), Vector2(220, 24), 18, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		lbl(c, r.s, Vector2(34, y + 32), Vector2(230, 18), 12, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		if r.has("on"):
+			_act(_switch(c, Vector2(292, y + 14), r.on), true, r.f)
+		elif r.has("speed"):
+			for v in 3:
+				_act(button(c, "green" if r.speed == v + 1 else "grey", "%dx" % (v + 1), Rect2(206 + v * 52, y + 13, 48, 36), 15), true, func(): r.f.call(v + 1))
+		else:
+			_act(button(c, r.get("col", "gold"), r.b, Rect2(270, y + 12, 88, 38), 16), true, r.f)
+
+func _fill_set(pg: Control) -> void:
+	var vb := _page(pg)
+	_head(vb, "Game")
+	_set_card(vb, [
+		{"t": "Music", "s": "Festival songs", "on": app.sfx.mus_on, "f": func(): app.set_do("mus")},
+		{"t": "Sound", "s": "Blasts and taps", "on": app.sfx.fx_on, "f": func(): app.set_do("fx")},
+		{"t": "Vibration", "s": "Phone buzz on blasts", "on": bool(app.S.get("vib", true)), "f": func(): app.set_do("vib")},
+		{"t": "Game speed", "s": "How fast crackers fall", "speed": int(app.S.get("speed", 1)), "f": func(v): app.set_do("speed", v)}])
+	_head(vb, "Crackers Match")
+	_set_card(vb, [
+		{"t": "Rate us", "s": "Tell us what you think", "b": "Rate", "f": func(): app.set_do("rate")},
+		{"t": "Share the game", "s": "Send it to friends", "b": "Share", "f": func(): app.set_do("share")},
+		{"t": "Privacy policy", "s": "How we use your data", "b": "Open", "f": func(): app.set_do("priv")}])
+	_head(vb, "My data")
+	_set_card(vb, [{"t": "Delete my data", "s": "Phone and Google Play save", "b": "Sure?" if app.del_sure else "Delete", "col": "red", "f": func(): app.set_do("del")}])
+	lbl(_line(vb, 30), "Crackers Match  v%s  by RetroRaja Games" % app.VERSION, Vector2(16, 0), Vector2(358, 24), 13, Color(1, 1, 1, 0.8))
+	_line(vb, 8)
+
+# ---------------- Profile with more details
+func _fill_profile2(body: Control) -> void:
+	var pg: Control = body.get_parent()
+	var vb := _page(pg)
+	var S: Dictionary = app.S
+	var c := _line(vb, 196)
+	np("art/menu/card.png", Vector2(16, 0), Vector2(358, 196), 20, c)
+	ProfileEdit.face(c, S, Vector2(32, 16), 88)
+	_fit(lbl(c, str(S.get("name", "Guest")), Vector2(132, 16), Vector2(150, 32), 25, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT), 14)
+	var area: int = clampi(int(S.get("area", 1)), 1, 5)
+	lbl(c, "Level %d" % (int(S.lv) + 1), Vector2(132, 49), Vector2(220, 22), 18, Color8(214, 84, 20), 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	_fit(lbl(c, "Area %d  %s" % [area, AREA_N[area - 1]], Vector2(132, 72), Vector2(226, 20), 14, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT), 10)
+	_act(button(c, "gold", "Edit", Rect2(288, 14, 72, 36), 16), true, func():
+		app.sfx.play("ui_tab", 0.6)
+		app.edit_profile())
+	var tn: int = app.street.TASKS.size()
+	var st: int = mini(app.street.step, tn)
+	_bar(c, Rect2(34, 116, 322, 18), st, tn, "Builds %d / %d" % [st, tn])
+	if app.cloud and app.cloud.signed:
+		lbl(c, "Saved to Google Play", Vector2(34, 146), Vector2(322, 30), 17, Color8(40, 140, 60))
+	else:
+		_act(button(c, "green", "Sign in with Google Play", Rect2(48, 144, 294, 40), 17), true, func(): app.cloud.sign_in())
+	# four big numbers
+	var steps := 0
+	var cnt := [0, 0, 0, 0]
+	for T in TRO:
+		steps += tro_got(T.id)
+		cnt[tro_got(T.id)] += 1
+	var q := _line(vb, 92)
+	var big := [["art/web/fe-trophy.png", str(int(S.lv)), "Levels won"], ["art/web/fe-star.png", str(stat("star3")), "3-star wins"],
+		["art/ui-coin.webp", TopBar.short(stat("coins_won")), "Coins won"], ["art/ui-diya.webp", str(stat("areas")), "Areas done"]]
+	for i in 4:
+		var x := 16.0 + i * 91.0
+		np("art/menu/card.png", Vector2(x, 0), Vector2(85, 92), 20, q)
+		TopBar.pic(big[i][0], Vector2(x + 27, 8), Vector2(31, 31), q)
+		_fit(lbl(q, big[i][1], Vector2(x + 6, 40), Vector2(73, 24), 20, INK), 12)
+		lbl(q, big[i][2], Vector2(x, 65), Vector2(85, 16), 11, SOFT)
+	# favourite cracker
+	var fav := [["Rocket", 6, stat("make_rocket")], ["Ground Chakra", 8, stat("fire_chakra")], ["Bomb", 10, stat("make_atom")], ["Colour Matchbox", 14, stat("make_matchbox")]]
+	fav.sort_custom(func(a, b): return a[2] > b[2])
+	if fav[0][2] > 0:
+		_head(vb, "Favourite cracker")
+		var f := _line(vb, 84)
+		np("art/menu/card.png", Vector2(16, 0), Vector2(358, 84), 20, f)
+		TopBar.pic("art/crk/b%d.webp" % fav[0][1], Vector2(34, 9), Vector2(66, 66), f)
+		lbl(f, fav[0][0], Vector2(116, 16), Vector2(230, 28), 22, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		lbl(f, "Used %d times" % fav[0][2], Vector2(116, 45), Vector2(230, 20), 14, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	# trophies
+	_head(vb, "Trophies")
+	var tr := _line(vb, 84)
+	np("art/menu/card.png", Vector2(16, 0), Vector2(358, 84), 20, tr)
+	for i in 3:
+		var x := 32 + i * 74
+		TopBar.pic("art/menu/tro_%s.png" % TCOL[3 - i], Vector2(x, 12), Vector2(34, 40), tr)
+		lbl(tr, "x%d" % cnt[3 - i], Vector2(x + 35, 16), Vector2(40, 32), 20, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl(tr, "%d of %d steps" % [steps, TRO.size() * 3], Vector2(32, 55), Vector2(210, 18), 13, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	_act(button(tr, "gold", "See all", Rect2(264, 23, 96, 38), 16), true, func(): tab("trophy"))
+	# records
+	_head(vb, "My records")
+	var recs := [["art/crk/b6.webp", "Rockets", "make_rocket"], ["art/crk/b8.webp", "Ground Chakras", "fire_chakra"], ["art/crk/b10.webp", "Bombs", "make_atom"],
+		["art/crk/b14.webp", "Matchboxes", "make_matchbox"], ["art/crate.webp", "Obstacles broken", "break"], ["art/crk/b17.webp", "Boosters used", "booster"],
+		["art/web/nav-wheel.png", "Wheel spins", "spin"], ["art/web/ui-gift.webp", "Daily tasks", "daily"]]
+	var row: Control = null
+	for i in recs.size():
+		if i % 2 == 0:
+			row = _line(vb, 66)
+		var x := 16.0 + (i % 2) * 184.0
+		np("art/menu/card.png", Vector2(x, 0), Vector2(174, 66), 20, row)
+		TopBar.pic(recs[i][0], Vector2(x + 12, 12), Vector2(42, 42), row)
+		lbl(row, TopBar.short(stat(recs[i][2])), Vector2(x + 62, 10), Vector2(104, 26), 20, INK, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+		lbl(row, recs[i][1], Vector2(x + 62, 36), Vector2(106, 18), 12, SOFT, 0, Color.BLACK, HORIZONTAL_ALIGNMENT_LEFT)
+	_line(vb, 14)

@@ -19,7 +19,8 @@ class CMAdsExport extends EditorExportPlugin:
 		return PackedStringArray(["cmads/bin/cmads-release.aar"])
 
 	func _get_android_dependencies(platform: EditorExportPlatform, debug: bool) -> PackedStringArray:
-		return PackedStringArray(["com.google.android.gms:play-services-ads:23.6.0"])
+		return PackedStringArray(["com.google.android.gms:play-services-ads:23.6.0",
+			"com.android.billingclient:billing:8.3.0", "com.google.android.play:review:2.0.2"])
 
 	func _get_name() -> String:
 		return "CMAds"

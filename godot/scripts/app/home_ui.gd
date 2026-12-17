@@ -431,7 +431,7 @@ func refresh() -> void:
 			la.size.x = f.size.x
 			la.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var done: bool = st.step >= st.TASKS.size()
-		app.fit_t(f, "Build to Unlock" if not done else ("Area %d Soon" % (st.area + 1) if st.area >= 4 else "Area %d" % (st.area + 1)), f.size.x - 14)
+		app.fit_t(f, "Build to Unlock" if not done else ("Area %d Soon" % (st.area + 1) if st.area >= 5 else "Area %d" % (st.area + 1)), f.size.x - 14)
 	else:
 		app.fit_t(f, "Level", 999)
 		LH.nodes[19].visible = true
