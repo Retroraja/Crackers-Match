@@ -632,7 +632,8 @@ func _line(vb: Control, h: float) -> Control:
 	return r
 
 func _head(vb: Control, t: String) -> void:
-	lbl(_line(vb, 26), t, Vector2(20, 0), Vector2(350, 26), 19, Color(1, 0.96, 0.84), 6, Color8(14, 36, 84), HORIZONTAL_ALIGNMENT_LEFT)
+	var dy := 26.0 if vb.get_child_count() == 0 else 0.0   # the first one stays below the gold curve
+	lbl(_line(vb, 26 + dy), t, Vector2(20, dy), Vector2(350, 26), 19, Color(1, 0.96, 0.84), 6, Color8(14, 36, 84), HORIZONTAL_ALIGNMENT_LEFT)
 
 func _fit(l: Label, lo := 10) -> Label:
 	var f: Font = l.label_settings.font
